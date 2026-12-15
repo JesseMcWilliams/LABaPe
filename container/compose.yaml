@@ -142,6 +142,68 @@ services:
       timeout: 5s
       retries: 30
 
+  # Forgejo, git hosting for the stack (design §85): its database is `forgejo` in the stack's PostgreSQL (made by
+  # forgejo/init.sh), the web interface is behind Caddy at LABAPE_FORGEJO_HOSTNAME, and git over SSH is the built-in
+  # server on LABAPE_FORGEJO_SSH_PORT (the host's own sshd keeps 22). Settings are FORGEJO__section__KEY variables.
+  labape-forgejo-init:
+    image: docker.io/library/postgres:17.11-alpine
+    entrypoint: ["/bin/sh", "/labape/init.sh"]
+    restart: "no"
+    logging: *logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      FORGEJO_UID: ${LABAPE_UID:-1000}
+      FORGEJO_GID: ${LABAPE_GID:-1000}
+    secrets: [postgres_password]
+    volumes:
+      - ./forgejo:/labape:ro
+      - labape-forgejo-conf:/conf
+      - labape-forgejo:/var/lib/gitea
+      - labape-forgejo-config:/etc/gitea
+
+  labape-forgejo:
+    image: codeberg.org/forgejo/forgejo:15.0.13-rootless
+    restart: unless-stopped
+    logging: *logging
+    user: "${LABAPE_UID:-1000}:${LABAPE_GID:-1000}"
+    depends_on:
+      labape-forgejo-init:
+        condition: service_completed_successfully
+    environment:
+      FORGEJO__server__DOMAIN: ${LABAPE_FORGEJO_HOSTNAME:-git.${LABAPE_HOSTNAME}}
+      FORGEJO__server__ROOT_URL: https://${LABAPE_FORGEJO_HOSTNAME:-git.${LABAPE_HOSTNAME}}/
+      FORGEJO__server__HTTP_PORT: "3000"
+      FORGEJO__server__DISABLE_SSH: "false"
+      FORGEJO__server__START_SSH_SERVER: "true"
+      FORGEJO__server__SSH_DOMAIN: ${LABAPE_FORGEJO_HOSTNAME:-git.${LABAPE_HOSTNAME}}
+      FORGEJO__server__SSH_LISTEN_PORT: "2222"
+      FORGEJO__server__SSH_PORT: ${LABAPE_FORGEJO_SSH_PORT:-2222}
+      FORGEJO__database__DB_TYPE: postgres
+      FORGEJO__database__HOST: postgres:5432
+      FORGEJO__database__NAME: forgejo
+      FORGEJO__database__USER: forgejo
+      FORGEJO__database__PASSWD__FILE: /conf/db_password
+      FORGEJO__database__SSL_MODE: disable
+      FORGEJO__security__INSTALL_LOCK: "true"
+      FORGEJO__service__DISABLE_REGISTRATION: "true"
+      FORGEJO__service__REQUIRE_SIGNIN_VIEW: "true"
+      FORGEJO__openid__ENABLE_OPENID_SIGNIN: "false"
+      FORGEJO__log__MODE: console
+    ports:
+      - "${LABAPE_FORGEJO_SSH_BIND:-0.0.0.0}:${LABAPE_FORGEJO_SSH_PORT:-2222}:2222"
+    volumes:
+      - ./forgejo:/labape:ro
+      - labape-forgejo-conf:/conf
+      - labape-forgejo:/var/lib/gitea
+      - labape-forgejo-config:/etc/gitea
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
   labape-api:
     <<: *labape
     command: ["labape", "serve", "--port", "8000"]
@@ -253,6 +315,7 @@ services:
       LABAPE_TLS: ${LABAPE_TLS:-internal}
       # Authentik on this host (tools/authentik-test), served on 9445 with the web interface's
       # certificate (design §47); the browser and linked stacks sign in there.
+      LABAPE_FORGEJO_HOSTNAME: ${LABAPE_FORGEJO_HOSTNAME:-git.${LABAPE_HOSTNAME}}
       LABAPE_AUTHENTIK_UPSTREAM: ${LABAPE_AUTHENTIK_UPSTREAM:-host.docker.internal:9000}
     extra_hosts: ["host.docker.internal:host-gateway"]
     ports:
@@ -377,5 +440,8 @@ volumes:
   labape-ca:
   caddy-data:
   caddy-config:
+  labape-forgejo:
+  labape-forgejo-conf:
+  labape-forgejo-config:
   labape-openbao:
   labape-conjur-db:

@@ -23,6 +23,13 @@
 		Referrer-Policy same-origin
 		Content-Security-Policy "frame-ancestors 'self'"
 	}
+	# Forgejo (design §85): its own name, which the certificate carries (web-tls.sh).
+	@forgejo host {$LABAPE_FORGEJO_HOSTNAME:git.invalid}
+	handle @forgejo {
+		reverse_proxy labape-forgejo:3000 {
+			flush_interval -1
+		}
+	}
 	# The stack's mail (Mailpit's web UI), for signed-in admins only: LABaPe answers the check (design §52).
 	handle /mail/* {
 		forward_auth labape-api:8000 {

@@ -7,6 +7,7 @@ Versions follow `vMAJOR.MINOR.PATCH`; the image is stamped with
 
 ## [Unreleased]
 
+- **Forgejo in the stack (batch F1, plan `Planning_Forgejo.md`, design §85).** Git hosting as a compose service (`labape-forgejo`, Forgejo 15 LTS, rootless, run as the service user) with its database in the stack's PostgreSQL, its own name (`git.<domain>` by default; installer answers `InstallForgejo`, `ForgejoHostname`, `ForgejoSshPort`), the platform CA's certificate (the name joins the web certificate), git over SSH on port 2222, and a break-glass administrator. Sign-in through the stack's provider follows in F2.
 - Self-tests: the scheduled `smartd` line no longer has Debian's `-n standby`, so a sleeping drive is woken for its test instead of skipping it (idle drives on OZ never ran one). The install step rewrites the line on the next run.
 
 ## [0.8.4] - 2026-11-21

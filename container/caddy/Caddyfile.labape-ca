@@ -7,6 +7,20 @@
 	default_sni {$LABAPE_HOSTNAME}
 }
 
+# Forgejo (design §85) on its own name, its certificate from the platform CA like this site's.
+{$LABAPE_FORGEJO_HOSTNAME:git.invalid} {
+	tls {
+		issuer acme {
+			dir https://labape-ca:9000/acme/acme/directory
+			trusted_roots /labape-ca/certs/root_ca.crt
+		}
+	}
+	encode gzip
+	reverse_proxy labape-forgejo:3000 {
+		flush_interval -1
+	}
+}
+
 {$LABAPE_HOSTNAME} {
 	# An explicit issuer: Caddy otherwise never asks an ACME CA for an IP
 	# address (step-ca issues for IP identifiers, RFC 8738).

@@ -1,10 +1,10 @@
 {
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
- "serialNumber": "urn:uuid:8f5cf670-8fe9-5723-9d82-40e6a55144b1",
+ "serialNumber": "urn:uuid:336827ff-ce50-5829-82f2-28180b8a6353",
  "version": 1,
  "metadata": {
-  "timestamp": "2026-11-21T00:00:00Z",
+  "timestamp": "2026-12-15T00:00:00Z",
   "tools": {
    "components": [
     {
@@ -9002,11 +9002,11 @@
    ]
   },
   {
-   "bom-ref": "deb:postgresql-client@17+278",
+   "bom-ref": "deb:postgresql-client@17+278+deb13u1",
    "type": "library",
    "name": "postgresql-client",
-   "version": "17+278",
-   "purl": "pkg:deb/debian/postgresql-client@17%2B278?arch=all&distro=debian-13",
+   "version": "17+278+deb13u1",
+   "purl": "pkg:deb/debian/postgresql-client@17%2B278%2Bdeb13u1?arch=all&distro=debian-13",
    "scope": "required",
    "properties": [
     {
@@ -9587,6 +9587,36 @@
    ]
   },
   {
+   "bom-ref": "image:codeberg.org/forgejo/forgejo:15.0.13-rootless",
+   "type": "container",
+   "name": "codeberg.org/forgejo/forgejo:15.0.13-rootless",
+   "version": "15.0.13-rootless",
+   "purl": "pkg:oci/forgejo@sha256:cbc61d715e12a8306ec1d97f9a518ac030a620abceef8f1f41c035f7444cfa15?repository_url=codeberg.org/forgejo/forgejo&tag=15.0.13-rootless",
+   "description": "Forgejo, git hosting for the stack (LTS release line)",
+   "licenses": [
+    {
+     "license": {
+      "id": "GPL-3.0-or-later"
+     }
+    }
+   ],
+   "scope": "required",
+   "properties": [
+    {
+     "name": "labape:group",
+     "value": "container images"
+    },
+    {
+     "name": "labape:declared-in",
+     "value": "container/compose.yaml"
+    },
+    {
+     "name": "labape:digest",
+     "value": "sha256:cbc61d715e12a8306ec1d97f9a518ac030a620abceef8f1f41c035f7444cfa15"
+    }
+   ]
+  },
+  {
    "bom-ref": "image:openbao/openbao:2.7.1",
    "type": "container",
    "name": "openbao/openbao:2.7.1",
@@ -9835,7 +9865,7 @@
    "dependsOn": []
   },
   {
-   "ref": "deb:postgresql-client@17+278",
+   "ref": "deb:postgresql-client@17+278+deb13u1",
    "dependsOn": []
   },
   {
@@ -9872,6 +9902,10 @@
   },
   {
    "ref": "image:caddy:2.11.7",
+   "dependsOn": []
+  },
+  {
+   "ref": "image:codeberg.org/forgejo/forgejo:15.0.13-rootless",
    "dependsOn": []
   },
   {
