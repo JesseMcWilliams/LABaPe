@@ -7,6 +7,7 @@ Versions follow `vMAJOR.MINOR.PATCH`; the image is stamped with
 
 ## [Unreleased]
 
+- **Rotation is gentler and clearer.** Retries back off (1, 2, 4, 8, 16 hours, then daily) instead of hammering every hour; a rotation or check waits while the environment's VMs are off (it says so) instead of failing with a password message; a refusal is checked twice a minute apart before it counts (a VM still starting refuses too); deleted accounts are no longer rotated; a failed environment's VMs can be started again.
 - **A failed rotation no longer fails the environment.** Only a failed deploy or destroy marks an environment failed (before, any linked job did, and rotation then refused it every hour for good).
 - **DNS: Active Directory domains (batch D1c, design §92).** The internal DNS forwards each environment's AD domain to its domain controllers (a setting, on by default); the stack's own records still win.
 - **Internal DNS (batch D1, design §92).** Admin -> DNS runs a CoreDNS resolver (profile `dns`) that answers the stack's names, the Web proxy's sites, every environment VM and manual records, and forwards the rest upstream; the records follow the environments automatically.

@@ -167,3 +167,23 @@ def test_power_api_permissions_and_job(client, tmp_root, monkeypatch):
         user_id=99, username="someone", display_name="", roles={"deployer"})
     assert client.post(f"/api/environments/{env_id}/power", json={"action": "start"}).status_code == 404
     client.app.dependency_overrides.clear()
+
+
+def test_a_failed_or_new_environment_can_still_be_powered_only_when_it_exists(client, tmp_root):
+    _admin_session(client)
+    _host(client)
+    g = {"name": "dc", "os": "rocky9", "roles": ["linux_server"], "image_source": "packer_template", "template": "rocky9-base"}
+    env_id = client.post("/api/environments", json={"name": "failpow", "kvm_host_id": 1, "host_groups": [g]}).json()["environment"]["id"]
+    with session_factory()() as db:
+        for j in db.query(Job).filter(Job.environment_id == env_id):
+            j.state = "succeeded"
+        db.get(Environment, env_id).status = "failed"          # a failed environment's VMs still exist: starting them is allowed
+        db.commit()
+    assert client.post(f"/api/environments/{env_id}/power", json={"action": "start"}).status_code == 200
+    assert client.get(f"/api/environments/{env_id}/vms").json()["can_operate"] is True
+    with session_factory()() as db:
+        for j in db.query(Job).filter(Job.environment_id == env_id):
+            j.state = "succeeded"
+        db.get(Environment, env_id).status = "new"             # never deployed: nothing to start
+        db.commit()
+    assert client.post(f"/api/environments/{env_id}/power", json={"action": "start"}).status_code == 409

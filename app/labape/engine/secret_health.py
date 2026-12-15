@@ -345,6 +345,7 @@ def _stores_recover(db: Session, p: SecretPolicy, log) -> str:
     return "asked the update agent for new store logins"
 
 
+RECHECK_SECONDS = 60          # a refused password is looked at once more after this: a VM or domain still starting refuses too
 AUTH_FAILURE = re.compile(r"rejected|401|unauthori[sz]ed|authenticat|password|logon failure", re.I)
 
 
@@ -358,15 +359,29 @@ def _env_password(kind: str):
         targets = env_targets(env, inv, kind)
         if not targets:
             raise NotInUse("no hosts use this account")
+        pw = {}
         if kind.endswith("2"):                 # the recovery pair's second admin (A1), per VM on members (A2)
             pw = {h: stored_password(db, env, inv, kind, h) for h in targets}
             if not all(pw.values()):
                 raise NotInUse("no labape-admin2 here yet (a redeploy creates it)")
-            r = probe(inv, targets, recovery_user(inv, kind), pw)
-        else:
-            r = _ansible(inv, ":".join(targets), "ansible.windows.win_ping", {}, timeout=300,
-                         scrub=tuple(_hosts(inv)[h].get("ansible_password", "") for h in targets))
-        refused = [h for h in targets if r.get(h) not in ("ok", "changed") and AUTH_FAILURE.search(r.errors.get(h, ""))]
+
+        def ping(hosts):
+            if kind.endswith("2"):
+                return probe(inv, hosts, recovery_user(inv, kind), {h: pw[h] for h in hosts})
+            return _ansible(inv, ":".join(hosts), "ansible.windows.win_ping", {}, timeout=300,
+                            scrub=tuple(_hosts(inv)[h].get("ansible_password", "") for h in hosts))
+
+        def refusing(res, hosts):
+            return [h for h in hosts if res.get(h) not in ("ok", "changed") and AUTH_FAILURE.search(res.errors.get(h, ""))]
+
+        r = ping(targets)
+        refused = refusing(r, targets)
+        if refused and RECHECK_SECONDS:
+            time.sleep(RECHECK_SECONDS)           # not a verdict yet (and recovery resets a password): once more
+            again = ping(refused)
+            for h in refused:
+                r[h], r.errors[h] = again.get(h), again.errors.get(h, "")
+            refused = refusing(r, refused)
         if refused:
             raise CheckError(f"{', '.join(refused)} refuse the stored password")
         ok = [h for h in targets if r.get(h) in ("ok", "changed")]
@@ -526,7 +541,9 @@ def schedule(db: Session, now: dt.datetime | None = None) -> list[int]:
     for p in due(db, now):
         if p.id in busy or p.status == "running":
             continue
-        from .rotation import ENV_KINDS
+        from .rotation import ENV_KINDS, env_vms_off
+        if p.kind in ENV_KINDS and env_vms_off(db, p):
+            continue                                   # nothing to check while every VM is off: it is, when they are on
         job = Job(type="secret.check", params={"policy_id": p.id}, requested_by="system",
                   environment_id=(p.params or {}).get("environment_id") if p.kind in ENV_KINDS else None)
         db.add(job)
