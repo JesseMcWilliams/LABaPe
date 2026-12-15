@@ -3,7 +3,7 @@ import datetime as dt
 
 from labape.db import session_factory
 from labape.engine import heartbeat as HB, hostadmin, notifications as N, stackmon
-from labape.models import KvmHost, MonitorAlert, NotificationChannel, NotificationRule, utcnow
+from labape.models import Job, KvmHost, MonitorAlert, NotificationChannel, NotificationRule, utcnow
 
 from test_c1_containers import FakeSsh, _ready_host
 from test_api import _admin_session
@@ -134,3 +134,28 @@ def test_a_host_can_opt_out(client, monkeypatch):
         HB.due(db, utcnow())
         assert len(ssh.calls) == 1
     assert client.get(f"/api/hosts/{host_id}").json()["heartbeat"] is True
+
+
+def test_a_host_mailing_another_stack_is_not_judged_on_this_ones_mailpit(client, monkeypatch):
+    host_id, _ = setup(client, monkeypatch, mailpit=False)
+    with session_factory()() as db:
+        db.get(KvmHost, host_id).alert_mail = "172.21.21.16:1025"
+        db.commit()
+    assert beat(host_id)["mail"] == "ok"
+
+
+def test_a_hosts_alert_mail_server_is_set_checked_and_applied(client, monkeypatch):
+    from labape.engine import hostsetup
+    host_id, _ = setup(client, monkeypatch)
+    body = client.get(f"/api/hosts/{host_id}").json()
+    assert body["alert_mail"] == ""
+    assert client.put(f"/api/hosts/{host_id}", json={**body, "alert_mail": "bad host!"}).status_code == 422
+    r = client.put(f"/api/hosts/{host_id}", json={**body, "alert_mail": "172.21.21.16:1025"})
+    assert r.status_code == 200 and r.json()["alert_mail"] == "172.21.21.16:1025"
+    with session_factory()() as db:
+        h = db.get(KvmHost, host_id)
+        assert hostadmin.alert_mail_host(db, h) == "172.21.21.16:1025"
+        jobs = db.query(Job).filter_by(type="host.setup", kvm_host_id=host_id).all()
+        assert [j.params["steps"] for j in jobs] == [["Prereq.AlertMail"]]
+        h.alert_mail = ""
+        assert hostadmin.alert_mail_host(db, h) == hostadmin.stack_mail_host(db)

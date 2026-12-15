@@ -93,7 +93,8 @@ def run_host(db: Session, h: KvmHost, now: dt.datetime, wait: float = WAIT_SECON
         _put(db, h.id, {**prev, **{k: v for k, v in out.items() if k == "error"}, "checked": now.isoformat()})
         return out
     judged = syslog_judged(h, now) and sent.get("syslog") == "sent"
-    deadline, mail_ok, sys_ok = time.monotonic() + wait, sent.get("mail") != "sent", not judged
+    # A host whose mail goes to another stack's Mailpit isn't ours to look in.
+    deadline, mail_ok, sys_ok = time.monotonic() + wait, sent.get("mail") != "sent" or bool(h.alert_mail), not judged
     while True:
         try:
             mail_ok = mail_ok or mailpit_has(token)

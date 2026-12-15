@@ -130,7 +130,7 @@ def run_setup(db: Session, job, popen=subprocess.Popen) -> int:
     wanted = (job.params or {}).get("steps") or HEALTH_STEPS
     run_steps = tuple(s for s in HEALTH_STEPS if s in wanted)               # the order the installer runs them in
     answers = {"Profile": "kvm", "InstallWebUi": False, "TemplatesToBuild": [],
-               "AlertMailHost": hostadmin.stack_mail_host(db),
+               "AlertMailHost": hostadmin.alert_mail_host(db, h),
                "SmartSchedule": selftests.expression(eff), "SmartSkip": ",".join(eff["skip"])}
     if hostadmin.service_user(h):
         answers["ServiceUser"] = hostadmin.service_user(h)

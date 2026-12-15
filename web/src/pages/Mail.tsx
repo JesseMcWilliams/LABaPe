@@ -11,6 +11,7 @@ interface Status {
   available: boolean; reachable: boolean; version: string; messages: number; unread: number; database_bytes: number;
   applied: boolean; error: string; email_uses_mailpit: boolean;
   email: { enabled: boolean; host: string; port: number; from_address: string }; alert_recipients: string[];
+  listen: string; stack_address: string;
 }
 interface Relay {
   relay: boolean; host: string; port: number; security: "none" | "starttls" | "ssl"; verify_tls: boolean; username: string;
@@ -26,6 +27,7 @@ export default function Mail() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [testTo, setTestTo] = useState("");
   const [applying, setApplying] = useState(false);
+  const [listen, setListen] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
 
   const load = useCallback(async () => {
@@ -64,6 +66,9 @@ export default function Mail() {
     .then((r) => { setMsg({ ok: true, text: r.message }); load(); }, (e) => setMsg({ ok: false, text: e.message }));
   const useForEmail = () => api.post<Status>("/api/admin/mail/use-for-email", {})
     .then((s) => { setStatus(s); setMsg({ ok: true, text: "Settings → Email now sends through this mail server." }); }, (e) => setMsg({ ok: false, text: e.message }));
+  const applyListen = (address: string) => api.put("/api/admin/mail/listen", { address })
+    .then(() => { setMsg({ ok: true, text: `Asked the update agent to publish the mail port on ${address}; it takes under a minute.` }); window.setTimeout(() => void load(), 20000); },
+      (e) => setMsg({ ok: false, text: e.message }));
   const mb = (n: number) => `${(n / 1048576).toFixed(1)} MB`;
 
   return (
@@ -104,6 +109,28 @@ export default function Mail() {
               onChange={(e) => setTestTo(e.target.value)} />
             <Button size="small" variant="contained" disabled={!testTo.includes("@") || !status.available} onClick={test}
               title="Send a test message and see it in Mailpit">Send test</Button>
+          </Stack>
+        </Stack>
+      </Paper>
+
+      <Paper variant="outlined" sx={{ p: 2 }}>
+        <Stack spacing={1.5}>
+          <Typography variant="h6">Mail from other hosts</Typography>
+          <Typography variant="body2" color="text.secondary">
+            The mail port (SMTP 1025) is open to this host only unless you publish it on the stack&apos;s address. Do that to have a host this
+            stack doesn&apos;t manage (a KVM host that belongs to a Director, say) send its own disk and RAID alerts here: set that host&apos;s
+            &quot;Alert mail server&quot; to this address and port 1025. Docker publishes the port past the host&apos;s firewall, so anyone who can reach
+            the address can send mail into Mailpit (it keeps and may forward it): publish it only on a network you trust.
+          </Typography>
+          <Typography variant="body2">
+            {status.listen ? `Published on ${status.listen}, port 1025.` : "Not changed from here: this host only, unless container/.env says otherwise."}
+          </Typography>
+          <Stack direction="row" spacing={2} sx={{ alignItems: "flex-start", flexWrap: "wrap" }}>
+            <Field label="Publish on address" size="small" value={listen ?? (status.listen || status.stack_address)} sx={{ minWidth: 220 }}
+              help="This stack's own address; 127.0.0.1 puts it back to this host only" onChange={(e) => setListen(e.target.value)} />
+            <Button size="small" variant="contained" disabled={!status.available || !/^(\d{1,3}\.){3}\d{1,3}$/.test(listen ?? (status.listen || status.stack_address))}
+              onClick={() => void applyListen(listen ?? (status.listen || status.stack_address))}
+              title="The update agent sets LABAPE_MAIL_BIND and restarts Mailpit (it keeps its messages)">Apply</Button>
           </Stack>
         </Stack>
       </Paper>

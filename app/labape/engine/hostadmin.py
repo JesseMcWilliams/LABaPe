@@ -905,6 +905,12 @@ def stack_mail_host(db: Session) -> str:
     return f"{address}:1025" if address else ""
 
 
+def alert_mail_host(db: Session, h: KvmHost) -> str:
+    """Where the host's own mail goes: the address the host was given (another stack's Mailpit, a Director's,
+    say), else this stack's."""
+    return (h.alert_mail or "").strip() or stack_mail_host(db)
+
+
 def run_install(db: Session, job, popen=subprocess.Popen) -> int:
     """The `host.install` job: copy the installer to the host and run
     `install-labape.py --profile kvm` there as root, unattended, from the answers in the job's
@@ -923,7 +929,7 @@ def run_install(db: Session, job, popen=subprocess.Popen) -> int:
         return 1
     answers = {**(job.params or {}).get("answers", {}), "Profile": "kvm", "InstallWebUi": False,
                "WorkerPublicKey": hostio.ensure_key(), "TemplatesToBuild": []}     # templates: web jobs
-    answers.setdefault("AlertMailHost", stack_mail_host(db))              # the host's own mail goes to the stack's Mailpit
+    answers.setdefault("AlertMailHost", alert_mail_host(db, h))              # the host's own mail goes to the stack's Mailpit
     root = INSTALL_ROOT
     from . import hostsetup
     failed = hostsetup.push_installer(h, ssh, log, answers, "answers.web.json", popen)

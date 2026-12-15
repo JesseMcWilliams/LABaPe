@@ -91,6 +91,7 @@ class KvmHost(Base):
     # Containers page (plan: Planning_Container-Management.md): alerts for the host's own containers.
     container_alerts: Mapped[bool] = mapped_column(Boolean, default=True)
     container_updates: Mapped[bool] = mapped_column(Boolean, default=False)   # C4: weekly "newer image?" check (reaches out to registries)
+    alert_mail: Mapped[str] = mapped_column(String(255), default="")    # host:port of another stack's Mailpit for its own mail ('': this stack's)
     heartbeat: Mapped[bool] = mapped_column(Boolean, default=True)       # N2: the daily check that this host's alerts arrive
     # What the Containers page may act on (plan C2): off, known (the names listed), new (known, and containers
     # created after container_level_at) or all. The Stack's own containers are never actionable.

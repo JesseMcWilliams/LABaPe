@@ -22,7 +22,7 @@
 | #312 | **Lost SSH key**: account rotation puts LABaPe's key back on a Linux VM through the guest agent (`guest-ssh-add-authorized-keys`; Rocky's agent blocks guest-exec) and retries once |
 | next | A removed environment account's rotation policy is dropped (before, it failed forever) |
 
-Migrations are unchanged (still **0045**). New agent actions: `forgejo` (`oidc`, `reset-admin`, `mirror`, `envrepo`, `runner`) and `webproxy`.
+Migrations: **0046** (`kvm_hosts.alert_mail`, design §93). New agent actions: `forgejo` (`oidc`, `reset-admin`, `mirror`, `envrepo`, `runner`) and `webproxy`.
 
 ## 2. How much of it has been seen
 

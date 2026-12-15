@@ -270,6 +270,9 @@ function HostSettings({ embedded = false }: { embedded?: boolean }) {
                   help="https://… of its web interface; another stack's is probed every minute"
                   onChange={(e) => setForm({ ...form, stack_url: e.target.value })} />
               )}
+              <Field label="Alert mail server" value={form.alert_mail ?? ""} sx={{ minWidth: 220 }} error={errs.fields.alert_mail}
+                placeholder="this stack's Mailpit" help="host:port of another stack's Mailpit for this host's own mail (a disk or RAID alert), e.g. a Director's; empty: this stack's. The other server must accept mail from the host (port 1025)."
+                onChange={(e) => setForm({ ...form, alert_mail: e.target.value })} />
               <FormControlLabel label="Check that its alerts arrive" sx={{ mt: 0.5 }} title="A daily heartbeat mail and syslog line (Settings → Monitoring); turn it off for a host that has no mail program"
                 control={<Checkbox checked={form.heartbeat ?? true} onChange={(e) => setForm({ ...form, heartbeat: e.target.checked })} />} />
               <FormControlLabel label="Enabled" sx={{ mt: 0.5 }}

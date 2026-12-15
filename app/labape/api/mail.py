@@ -57,6 +57,24 @@ def mail_test(body: TestIn, request: Request, db: Session = Depends(get_db),
                else " It is in Mailpit." if stack_mail.uses_mailpit(cfg) else "")}
 
 
+class ListenIn(BaseModel):
+    address: str = Field(pattern=r"^(\d{1,3}\.){3}\d{1,3}$")
+
+
+@router.put("/api/admin/mail/listen")
+def mail_listen(body: ListenIn, request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_roles("admin"))):
+    """Publish Mailpit's SMTP port (1025) on an address, through the update agent, so hosts this stack doesn't manage
+    can send their own mail here (a Director's KVM hosts). 127.0.0.1 puts it back to this host only."""
+    if not stack_mail.available():
+        raise FieldError("address", "This install has no Mailpit.")
+    try:
+        req = stack_mail.queue_listen(body.address, p.username)
+    except ValueError as exc:
+        raise FieldError("address", str(exc), status_code=409 if "agent" in str(exc) else 422) from exc
+    audit(db, p.username, "mail.listen", detail={"address": body.address, "request": req["id"]}, source_ip=client_ip(request))
+    return {"queued": True, "address": body.address}
+
+
 @router.post("/api/admin/mail/use-for-email")
 def use_for_email(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_roles("admin"))):
     """Point Settings -> Email at the stack's Mailpit."""

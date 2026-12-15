@@ -138,6 +138,7 @@ export interface KvmHost {
   disk_free_pct?: number | null;
   container_alerts?: boolean;
   heartbeat?: boolean;
+  alert_mail?: string;
 }
 
 export interface Network {
