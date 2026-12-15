@@ -60,3 +60,9 @@ def mirror_repo(request: Request, db: Session = Depends(get_db), p: Principal = 
 def envrepo_setup(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_roles("admin"))):
     """Make the repository for environment definitions and the API's token for it (design §90)."""
     return _queue("envrepo", "forgejo.envrepo", request, db, p)
+
+
+@router.post("/runner")
+def runner_setup(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_roles("admin"))):
+    """A Forgejo Actions runner for the stack (design §91): registered, started, jobs run inside its container."""
+    return _queue("runner", "forgejo.runner", request, db, p)

@@ -1,6 +1,6 @@
 # Plan: Forgejo in the stack (2026-12-15)
 
-> **Stage: Planning.** Forgejo as one more service of the stack, behind Caddy with the platform CA's certificate, signing in through the stack's OIDC provider, with git over SSH. The user's answers to the first round are recorded in §1; 237-243 are answered; what is still open is question 244 (an internal DNS) in [Planning_Questions.md](Planning_Questions.md). F1 (design §85), F2 (§86), F3 (§87) and F4 (§88, the Web proxy page) are built; F5 is not.
+> **Stage: Planning.** Forgejo as one more service of the stack, behind Caddy with the platform CA's certificate, signing in through the stack's OIDC provider, with git over SSH. The user's answers to the first round are recorded in §1; 237-243 are answered; what is still open is question 244 (an internal DNS) in [Planning_Questions.md](Planning_Questions.md). F1 (design §85), F2 (§86), F3 (§87) F4 (§88, the Web proxy page) and F5 (§89-§91: a mirror of LABaPe, environment definitions with a Source section, documents and a CI runner) are built; what's left is in §6 (pulling content into a deploy, container CI jobs).
 
 ## 1. Decisions so far (user, 2026-12-15)
 
@@ -71,8 +71,8 @@ A new **Admin → Web proxy** page, read first, then writes.
 
 1. The project's own repository mirrored or hosted there, with the release signers' tags. **Built 2026-12-15 as a pull mirror (design §89).**
 2. Environment definitions and Ansible content (roles, `package_catalog.yml` overrides) kept in a repo an environment can pull from. **Definitions are committed as a record (design §90); pulling content into a deploy is not built.**
-3. The stack's documents and generated guides kept in a wiki or repo.
-4. Forgejo Actions runners as a lab service (a separate batch and a question of its own).
+3. The stack's documents and generated guides kept in a wiki or repo. **Built as links to the mirrored documents (design §91); no wiki, no generated guides.**
+4. Forgejo Actions runners as a lab service (a separate batch and a question of its own). **Built, host label only (design §91).**
 5. A "Source" tab on an environment linking to its repository. **Built as a Source section (design §90).**
 
 Each needs its own question when it is picked up (question 243).

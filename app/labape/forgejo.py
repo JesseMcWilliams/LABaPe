@@ -22,7 +22,7 @@ from .security import get_secret, put_secret
 SECRETS = {"oidc_secret": "settings/forgejo_oidc_secret", "admin_password": "settings/forgejo_admin_password",
            "api_token": "settings/forgejo_api_token"}
 ADMIN_USER = "labape-breakglass"
-OPS = ("oidc", "reset-admin", "mirror", "envrepo")                       # what the agent's `forgejo` action does (ctl.sh)
+OPS = ("oidc", "reset-admin", "mirror", "envrepo", "runner")                       # what the agent's `forgejo` action does (ctl.sh)
 ADMIN_GROUP = "forgejo-admins"
 USER_GROUP = "forgejo-users"
 
@@ -87,6 +87,28 @@ def check(db: Session) -> dict | None:
             "message": f"https://{host}/ {said}", "url": f"https://{host}/"}
 
 
+def mirror_status(db: Session) -> dict | None:
+    """The mirror of LABaPe's own repository and where its documents are (design §91); None before the API token exists.
+
+    The mirror carries `User_Docs/` (the guides) and `Claude_Docs/` (design and planning), so the documents are
+    browsable, searchable and versioned in Forgejo without a second copy to keep in step.
+    """
+    host = hostname()
+    token = get(db, "api_token") if host else None
+    if not token:
+        return None
+    base = f"https://{host}/labape/LABaPe"
+    out = {"url": base, "exists": False, "updated": None, "user_docs_url": f"{base}/src/branch/main/User_Docs",
+           "design_docs_url": f"{base}/src/branch/main/Claude_Docs"}
+    try:
+        r = httpx.get("http://labape-forgejo:3000/api/v1/repos/labape/LABaPe", headers={"Authorization": f"token {token}"}, timeout=5.0)
+        if r.status_code == 200:
+            out.update(exists=True, updated=r.json().get("mirror_updated") or r.json().get("updated_at"))
+    except (httpx.HTTPError, ValueError):
+        pass
+    return out
+
+
 def status(db: Session) -> dict:
     """What the Admin page shows: where Forgejo is, and which of its secrets the platform store holds."""
     host = hostname()
@@ -95,7 +117,7 @@ def status(db: Session) -> dict:
             "ssh_port": ssh_port, "clone_ssh": f"ssh://git@{host}:{ssh_port}/" if host else "",
             "admin_user": ADMIN_USER, "admin_groups": [ADMIN_GROUP, USER_GROUP],
             "oidc_secret_stored": bool(get(db, "oidc_secret")), "admin_password_stored": bool(get(db, "admin_password")),
-            "health": dict(zip(("ok", "detail"), probe())) if host else None, "agent": update.agent_installed(), "busy": update.busy() if update.agent_installed() else False}
+            "health": dict(zip(("ok", "detail"), probe())) if host else None, "mirror": mirror_status(db), "agent": update.agent_installed(), "busy": update.busy() if update.agent_installed() else False}
 
 
 def queue(op: str, actor: str) -> dict:

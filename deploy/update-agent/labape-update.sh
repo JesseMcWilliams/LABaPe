@@ -376,7 +376,7 @@ fi
 if [ "$ACTION" = forgejo ]; then
   # Forgejo's host-side jobs (Admin -> Forgejo; design §86): container/forgejo/ctl.sh oidc | reset-admin. Its output is
   # captured: only the last line (a message, never a secret) reaches the log and the status.
-  case "$TARGET" in oidc|reset-admin|mirror|envrepo) ;; *) status failed checking "unknown Forgejo operation $TARGET"; finish; exit 0 ;; esac
+  case "$TARGET" in oidc|reset-admin|mirror|envrepo|runner) ;; *) status failed checking "unknown Forgejo operation $TARGET"; finish; exit 0 ;; esac
   status running applying "Forgejo: $TARGET"
   if out="$(bash "$C/forgejo/ctl.sh" "$TARGET" 2>&1)"; then
     status succeeded done "${out##*$'\n'}"

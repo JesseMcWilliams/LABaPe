@@ -7,6 +7,7 @@ import { api } from "../api";
 interface Status {
   installed: boolean; hostname: string; url: string; ssh_port: number; clone_ssh: string; admin_user: string; admin_groups: string[];
   oidc_secret_stored: boolean; admin_password_stored: boolean; health: { ok: boolean; detail: string } | null;
+  mirror: { url: string; exists: boolean; updated: string | null; user_docs_url: string; design_docs_url: string } | null;
   agent: boolean; busy: boolean;
 }
 
@@ -86,7 +87,19 @@ export default function Forgejo() {
               title="Makes labape/environments, where LABaPe commits each environment's definition, and the token the API uses for it. Safe to run again.">
               Set up the environments repository
             </Button>
+            {" "}
+            <Button variant="outlined" disabled={!agentOk} onClick={() => void queue("/api/admin/forgejo/runner", "Asked the update agent to set up a CI runner; it takes about a minute.")}
+              title="Starts a Forgejo Actions runner (label host). Jobs run inside its own container, without the Docker socket. Safe to run again.">
+              Set up a CI runner
+            </Button>
           </div>
+          {st.mirror && (
+            <Typography variant="caption" color="text.secondary">
+              {st.mirror.exists
+                ? <>The LABaPe repository is mirrored: <Link href={st.mirror.url} target="_blank" rel="noopener">repository</Link>, <Link href={st.mirror.user_docs_url} target="_blank" rel="noopener">guides</Link>, <Link href={st.mirror.design_docs_url} target="_blank" rel="noopener">design and planning documents</Link>. CI workflows go in <code>.forgejo/workflows/</code> with <code>runs-on: host</code>.</>
+                : "No mirror of the LABaPe repository yet: press Mirror the LABaPe repository."}
+            </Typography>
+          )}
         </Stack>
       </Paper>
       <Paper variant="outlined" sx={{ p: 2 }}>

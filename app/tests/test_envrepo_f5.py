@@ -84,3 +84,16 @@ def test_no_forgejo_no_token_and_failures_never_raise(db_reset, monkeypatch):
         monkeypatch.setattr(envrepo, "_client", lambda db: httpx.Client(base_url=envrepo.API, transport=httpx.MockTransport(
             lambda r: (_ for _ in ()).throw(httpx.ConnectError("down")))))
         assert envrepo.record(db, e, "created", "a") is False and "doesn't answer" in envrepo.source(db, e)["reason"]
+
+
+def test_mirror_status_and_the_runner_op(monkeypatch, db_reset):
+    monkeypatch.setattr(get_settings(), "forgejo_hostname", "git.lab.test")
+    with session_factory()() as db:
+        assert forgejo.mirror_status(db) is None                                   # no API token yet
+        forgejo.put(db, "api_token", "ThisIsMy_FAKE_Password6!")
+        monkeypatch.setattr(forgejo.httpx, "get", lambda url, **kw: httpx.Response(200, json={"mirror_updated": "2026-12-15T10:00:00Z"}))
+        m = forgejo.mirror_status(db)
+        assert m["exists"] and m["updated"] == "2026-12-15T10:00:00Z" and m["user_docs_url"].endswith("/labape/LABaPe/src/branch/main/User_Docs")
+        monkeypatch.setattr(forgejo.httpx, "get", lambda url, **kw: (_ for _ in ()).throw(httpx.ConnectError("down")))
+        assert forgejo.mirror_status(db)["exists"] is False
+    assert "runner" in forgejo.OPS

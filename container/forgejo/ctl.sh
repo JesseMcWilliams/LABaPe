@@ -8,6 +8,7 @@
 #                       and the password form off (LABAPE_FORGEJO_PASSWORD_SIGNIN=false). Safe to run again.
 #   ctl.sh mirror [URL [NAME]]  a private pull mirror of LABaPe (this checkout's origin) in the organization `labape`
 #   ctl.sh envrepo      the repository labape/environments for environment definitions, and the API's token for it
+#   ctl.sh runner       a Forgejo Actions runner (the `runner` profile), registered and started
 #   ctl.sh admin-store  the break-glass administrator's password from the Forgejo volume into the platform store
 #   ctl.sh reset-admin  a new break-glass password, set in Forgejo and kept in the platform store
 #
@@ -165,6 +166,26 @@ envrepo() {
   say "environment definitions are committed to https://$(envget LABAPE_FORGEJO_HOSTNAME)/$ORG/environments; the API's token is in the platform store"
 }
 
+# A Forgejo Actions runner (design §91): the `runner` profile's container, registered with a token Forgejo makes. It
+# runs jobs in itself (label `host`), without the Docker socket. Safe to run again: an already registered runner stays.
+runner() {
+  local uid gid
+  uid="$(envget LABAPE_UID)"; gid="$(envget LABAPE_GID)"; uid="${uid:-1000}"; gid="${gid:-1000}"
+  fj wget -q -O /dev/null http://127.0.0.1:3000/api/healthz >/dev/null 2>&1 || die "Forgejo isn't running"
+  # An empty volume gets the image's owner again at every start, so a file goes in first: then the owner stays.
+  dc --profile runner run --rm --no-deps -T --user 0 --entrypoint sh labape-forgejo-runner -c "touch /data/.labape && chown $uid:$gid /data /data/.labape" >/dev/null 2>&1 || die "couldn't prepare the runner's volume"
+  if ! dc --profile runner run --rm --no-deps -T --entrypoint sh labape-forgejo-runner -c 'test -s /data/.runner' >/dev/null 2>&1; then
+    local token
+    token="$(fj forgejo actions generate-runner-token | tail -n 1)"
+    [ -n "$token" ] || die "Forgejo gave no runner token"
+    (cd "$C" && FJ_RUNNER_TOKEN="$token" "${COMPOSE[@]}" --profile runner run --rm --no-deps -T -e FJ_RUNNER_TOKEN --entrypoint sh labape-forgejo-runner -c \
+      'forgejo-runner register --no-interactive --instance http://labape-forgejo:3000 --token "$FJ_RUNNER_TOKEN" --name labape-runner --labels host:host >/dev/null') \
+      || die "the runner couldn't register with Forgejo"
+  fi
+  dc --profile runner up -d labape-forgejo-runner >/dev/null 2>&1 || die "couldn't start the runner"
+  say "the CI runner labape-runner is running (label: host; jobs run inside its container, with no Docker socket); put workflows in .forgejo/workflows/ and use runs-on: host"
+}
+
 wait_up() {
   local i
   for i in $(seq 60); do
@@ -206,7 +227,8 @@ case "${1:-}" in
   oidc) oidc ;;
   mirror) shift; mirror "$@" ;;
   envrepo) envrepo ;;
+  runner) runner ;;
   admin-store) admin_store ;;
   reset-admin) reset_admin ;;
-  *) echo "usage: ctl.sh oidc | mirror [url [name]] | envrepo | admin-store | reset-admin | ensure [name] | post-update" >&2; exit 1 ;;
+  *) echo "usage: ctl.sh oidc | mirror [url [name]] | envrepo | runner | admin-store | reset-admin | ensure [name] | post-update" >&2; exit 1 ;;
 esac

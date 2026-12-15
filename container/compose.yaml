@@ -222,6 +222,20 @@ services:
       timeout: 5s
       retries: 10
 
+  # A Forgejo Actions runner (design §91), off until Admin -> Forgejo -> Set up a CI runner: the `runner` profile.
+  # Jobs run in this container itself (label `host`), which has no access to the Docker socket and no stack
+  # secrets; it is on the stack's network and reaches Forgejo, not the other way round.
+  labape-forgejo-runner:
+    image: code.forgejo.org/forgejo/runner:12.13.3
+    profiles: [runner]
+    restart: unless-stopped
+    logging: *logging
+    user: "${LABAPE_UID:-1000}:${LABAPE_GID:-1000}"
+    working_dir: /data
+    command: ["forgejo-runner", "daemon"]
+    volumes:
+      - labape-forgejo-runner:/data
+
   labape-api:
     <<: *labape
     command: ["labape", "serve", "--port", "8000"]
@@ -463,5 +477,6 @@ volumes:
   labape-forgejo:
   labape-forgejo-conf:
   labape-forgejo-config:
+  labape-forgejo-runner:
   labape-openbao:
   labape-conjur-db:
