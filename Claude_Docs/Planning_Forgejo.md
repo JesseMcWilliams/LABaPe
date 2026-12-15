@@ -1,6 +1,6 @@
 # Plan: Forgejo in the stack (2026-12-15)
 
-> **Stage: Planning.** Forgejo as one more service of the stack, behind Caddy with the platform CA's certificate, signing in through the stack's OIDC provider, with git over SSH. The user's answers to the first round are recorded in §1; 237-243 are answered; what is still open is question 244 (an internal DNS) in [Planning_Questions.md](Planning_Questions.md). F1 (design §85), F2 (§86) and F3 (§87) are built; F4 (the Web proxy page) and F5 are not.
+> **Stage: Planning.** Forgejo as one more service of the stack, behind Caddy with the platform CA's certificate, signing in through the stack's OIDC provider, with git over SSH. The user's answers to the first round are recorded in §1; 237-243 are answered; what is still open is question 244 (an internal DNS) in [Planning_Questions.md](Planning_Questions.md). F1 (design §85), F2 (§86), F3 (§87) and F4 (§88, the Web proxy page) are built; F5 is not.
 
 ## 1. Decisions so far (user, 2026-12-15)
 
