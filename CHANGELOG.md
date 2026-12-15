@@ -7,7 +7,7 @@ Versions follow `vMAJOR.MINOR.PATCH`; the image is stamped with
 
 ## [Unreleased]
 
-- **Linked stacks' backups work with the non-root API:** the folder they land in (`/data/backups/linked`) is made the service user's at start, once.
+- **Linked stacks' backups work with the non-root API, and updates catch the same leftovers:** at every start the API and worker hand LABaPe's own folders under the data root (download and upload folders, `packer-build`, the file cache, linked backups, template metadata) to the service user when a root-run release left them root-owned.
 - **The update agent refreshes itself after a successful update.** Until now the copy installed once kept running forever (a stack installed in October still had October's agent, without the rollback fix, the non-root switch or the newer actions); a reinstall was the only way.
 - **A host's own mail can go to another stack's Mailpit** (a host's *Alert mail server* field, for a host a Director looks after); the heartbeat then doesn't look for it in this stack's Mailpit. Migration 0046. **Admin → Mail → Mail from other hosts** publishes the stack's mail port on its address (through the update agent) so other stacks' hosts can send to it.
 - **A removed environment account's rotation policy is dropped** instead of failing forever.
