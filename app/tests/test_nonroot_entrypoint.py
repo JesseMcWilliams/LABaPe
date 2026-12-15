@@ -64,3 +64,8 @@ def test_the_update_agent_applies_the_acme_lifetime():
     block = sh.split('if [ "$ACTION" = ca_lifetime ]; then')[1].split('if [ "$ACTION" = authentik_sso ]')[0]
     assert "step ca provisioner update acme --x509-default-dur" in block and 'restart labape-ca' in block
     assert "wait_healthy" in block and "acme_default_hours" in block and "acme_max_hours" in block
+
+
+def test_the_linked_backups_folder_is_made_the_service_users():
+    text = (Path(__file__).resolve().parents[2] / "container" / "entrypoint.sh").read_text(encoding="utf-8")
+    assert "/data/backups/linked" in text

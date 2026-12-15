@@ -840,3 +840,7 @@ Account rotation on a Linux VM now notices `Permission denied (publickey` and pu
 ## The Director's update agent was eight releases old (2026-12-15)
 
 The Director (pi1) took updates from v0.8.0 to v0.8.4, yet its API and worker still ran as root and its rollback had failed in November. Cause: the update agent is a copy in `~/.local/libexec`, installed once (2026-10-15), and nothing ever refreshed it, so every update ran October's logic (no rollback fix, no non-root switch, none of the later actions). OZ never showed it because `deploy-web.sh` reinstalls the agent. Fix: the agent now replaces its own copy after a successful update (the new file is moved into place, so the running one finishes); on the Pi the agent was reinstalled by hand (`deploy/update-agent/install.sh --repo /opt/LABaPe`) and the non-root ids written to `.env` (`LABAPE_UID=1005`, `LABAPE_GID=1010`, no extra groups: the Pi runs no VMs).
+
+## A linked stack's backups failed with a permission error on OZ (2026-12-15)
+
+The Director's nightly full backup to its linked stack (OZ) got a 500: `PermissionError` on `/data/backups/linked/.incoming/...part`. OZ's API runs as the service user since v0.8.3, but `/data/backups/linked` had been made by the root-era API (2026-10-13) and the entrypoint only chowns the folders on its list. Fix: `/data/backups/linked` is on the entrypoint's list now (once, with a marker); on OZ it was chowned by hand. Other folders a root API once created under a bind mount can show the same.
