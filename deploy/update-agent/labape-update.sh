@@ -506,6 +506,12 @@ if wait_healthy "$HEALTH_SECONDS"; then
   labape maintenance off --source update >/dev/null 2>&1 || true
   # Forgejo on a stack that doesn't have it yet (design §85): never fails the update.
   [ ! -f "$C/forgejo/ctl.sh" ] || bash "$C/forgejo/ctl.sh" post-update >>"$LOG" 2>&1 || echo "labape-update: Forgejo's post-update step failed (see above); the update itself succeeded"
+  # The agent comes along with the release: the installed copy is what runs, and nothing refreshed it (the Director
+  # still ran October's, without the rollback fix or the non-root switch). A new file in its place: this run keeps the old one.
+  new_agent="$REPO/deploy/update-agent/labape-update.sh"; mine="$HOME/.local/libexec/labape-update.sh"
+  if [ -f "$new_agent" ] && [ -f "$mine" ] && ! cmp -s "$new_agent" "$mine"; then
+    if install -m 0755 "$new_agent" "$mine.new" && mv -f "$mine.new" "$mine"; then echo "labape-update: the update agent itself is now $TARGET's"; fi
+  fi
   status succeeded done "updated from $FROM_VER to $TARGET; $FROM_VER stays on standby for a rollback"
   finish
 else

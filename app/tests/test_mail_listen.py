@@ -49,6 +49,13 @@ def test_status_shows_what_the_agent_last_set(client, agent):
     assert stack_mail.listen_state() == "172.21.21.16"
 
 
+def test_the_agent_refreshes_itself_after_an_update():
+    text = (ROOT / "deploy" / "update-agent" / "labape-update.sh").read_text(encoding="utf-8")
+    tail = text[text.index("wait_healthy \"$HEALTH_SECONDS\"; then"):]
+    assert tail.index("libexec/labape-update.sh") < tail.index("status succeeded done")
+    assert '$mine.new" && mv -f' in tail
+
+
 def test_the_agent_has_the_action():
     text = (ROOT / "deploy" / "update-agent" / "labape-update.sh").read_text(encoding="utf-8")
     block = text[text.index('"$ACTION" = mail'):text.index('"$ACTION" = dns')]
