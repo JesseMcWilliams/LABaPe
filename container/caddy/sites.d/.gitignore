@@ -1,0 +1,3 @@
+# The extra sites of Admin -> Web proxy are written here by container/caddy/proxy_sites.py (design §88).
+*
+!.gitignore

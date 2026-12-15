@@ -8,6 +8,13 @@
 	auto_https disable_certs
 }
 
+(labape_tls) {
+	tls /labape-tls/web.crt /labape-tls/web.key
+}
+
+# Extra sites added in Admin -> Web proxy (design §88), one file each, written by container/caddy/proxy_sites.py.
+import /etc/caddy/sites.d/*.caddy
+
 :80 {
 	redir https://{host}{uri} permanent
 }

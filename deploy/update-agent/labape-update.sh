@@ -19,6 +19,7 @@
 #   store check: restart that container, unseal OpenBao again when a store was restarted, then health checks.
 # ca_lifetime: the ACME provisioner's default and longest certificate lifetime (hours, from the request): `step ca
 #   provisioner update acme` in the CA container, then restart it and check health.
+# webproxy <apply|refresh>: the extra sites of Admin -> Web proxy (container/caddy/proxy_sites.py).
 # forgejo <oidc|reset-admin>: Forgejo's sign-in through the stack's provider, or a new break-glass password
 #   (container/forgejo/ctl.sh).
 # authentik_sso: sign-on between linked stacks (design §47.2): tools/authentik-test/sso.sh.
@@ -353,6 +354,20 @@ if [ "$ACTION" = ca_lifetime ]; then
     status succeeded done "ACME certificates now last ${dflt}h by default (at most ${max}h); the CA is back and the health checks pass"
   else
     status failed health "the lifetime is set, but the health checks did not pass after restarting the CA; see agent.log"
+  fi
+  finish
+  exit 0
+fi
+
+if [ "$ACTION" = webproxy ]; then
+  # Admin -> Web proxy (design §88): container/caddy/proxy_sites.py apply (the request's `entries`) or refresh. A new set
+  # is checked with `caddy validate` before Caddy reloads; on failure the previous set is put back.
+  case "$TARGET" in apply) args=(apply "$U/processing.json") ;; refresh) args=(refresh) ;; *) status failed checking "unknown Web proxy operation $TARGET"; finish; exit 0 ;; esac
+  status running applying "Web proxy: $TARGET"
+  if out="$(python3 "$C/caddy/proxy_sites.py" "${args[@]}" 2>&1)"; then
+    status succeeded done "${out##*$'\n'}"
+  else
+    status failed applying "${out##*$'\n'}"
   fi
   finish
   exit 0

@@ -12,6 +12,13 @@
 	default_sni {$LABAPE_HOSTNAME}
 }
 
+(labape_tls) {
+	tls {$LABAPE_TLS:internal}
+}
+
+# Extra sites added in Admin -> Web proxy (design §88), one file each, written by container/caddy/proxy_sites.py.
+import /etc/caddy/sites.d/*.caddy
+
 # Forgejo (design §85) on its own name.
 {$LABAPE_FORGEJO_HOSTNAME:git.invalid} {
 	tls {$LABAPE_TLS:internal}

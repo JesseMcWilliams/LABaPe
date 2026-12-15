@@ -15,6 +15,7 @@ from .api import linked_library as linked_api
 from .api import fixes as fixes_api
 from .api import env_sharing
 from .api import forgejo as forgejo_api
+from .api import webproxy as webproxy_api
 from .api import (admin, auth, ca, catalog, console, console_text, dashboard, certificates, env_hosts, help_docs, host_containers, host_disks, selftests as selftests_api, notifications as notifications_api, mcp as mcp_api, directory, env_secrets, environments, files, mail, package_updates, hosts, jobs, links,
                   maintenance, metrics, networks, quotas, remote, reports, secrets, settings, syslog, templates, tokens,
                   update, users)
@@ -108,6 +109,7 @@ def create_app() -> FastAPI:
         users.router,
         env_sharing.router,
         forgejo_api.router,
+        webproxy_api.router,
     ):
         app.include_router(r)
 
