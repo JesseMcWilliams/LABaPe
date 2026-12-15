@@ -78,7 +78,7 @@ def test_ctl_agent_and_installer_wiring():
     assert "\r" not in ctl and "\r" not in agent
     # the secrets never ride on a host command line: by name (-e) or on stdin
     assert "-e FJ_SECRET" in ctl and "forgejo-secret get oidc_secret --create" in ctl and "store_put admin_password" in ctl
-    assert '"$ACTION" = forgejo' in agent and "forgejo/ctl.sh" in agent and "oidc|reset-admin|mirror" in agent
+    assert '"$ACTION" = forgejo' in agent and "forgejo/ctl.sh" in agent and "oidc|reset-admin|mirror|envrepo" in agent
     assert "ctl, \"admin-store\"" in steps and "ctl, \"oidc\"" in steps
     assert "SSO_ACCESS_GROUPS" in sso and "PolicyBinding" in sso
     cf = (ROOT / "container" / "compose.yaml").read_text(encoding="utf-8")

@@ -9,3 +9,4 @@ User-visible changes not yet covered in `User_Docs/`. One line each; remove a li
 - Forgejo operations (design §87): the dashboard's Services row, Admin -> Forgejo, mail through Mailpit, backup and restore of its database and volumes, what the update does on a stack without Forgejo (name `git.<domain>`, 2 GB minimum, `ctl.sh ensure <name>` by hand). Admin guide section for Forgejo with F2's.
 - Web proxy (design §88): Admin -> Web proxy, adding an extra site (name must resolve to this host, upstream, who may open it), what the failure message means, the stack's own names that can't be taken.
 - Forgejo mirror (design §89): Admin -> Forgejo -> Mirror the LABaPe repository, what it makes, how to fetch now, why a private source needs another route.
+- Environment source (design §90): Admin -> Forgejo -> Set up the environments repository; the Source section on an environment, what is committed and when, cloning the repository.

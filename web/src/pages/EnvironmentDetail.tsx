@@ -13,6 +13,7 @@ import { ActionButton } from "../components/Confirm";
 import VmPower from "../components/VmPower";
 import AddHosts from "../components/AddHosts";
 import EnvAccounts from "../components/EnvAccounts";
+import EnvSource from "../components/EnvSource";
 import Sharing from "../components/Sharing";
 import EnvSecrets from "../components/EnvSecrets";
 import Desktops from "../components/Desktops";
@@ -259,6 +260,7 @@ export default function EnvironmentDetail() {
           </Paper>
         </>
       )}
+      <EnvSource envId={env.id} />
       <Typography variant="h6">Jobs</Typography>
       <Table size="small">
         <TableBody>

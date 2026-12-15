@@ -19,9 +19,10 @@ from . import update
 from .config import get_settings
 from .security import get_secret, put_secret
 
-SECRETS = {"oidc_secret": "settings/forgejo_oidc_secret", "admin_password": "settings/forgejo_admin_password"}
+SECRETS = {"oidc_secret": "settings/forgejo_oidc_secret", "admin_password": "settings/forgejo_admin_password",
+           "api_token": "settings/forgejo_api_token"}
 ADMIN_USER = "labape-breakglass"
-OPS = ("oidc", "reset-admin", "mirror")                       # what the agent's `forgejo` action does (ctl.sh)
+OPS = ("oidc", "reset-admin", "mirror", "envrepo")                       # what the agent's `forgejo` action does (ctl.sh)
 ADMIN_GROUP = "forgejo-admins"
 USER_GROUP = "forgejo-users"
 
@@ -52,6 +53,10 @@ def get_or_create(db: Session, name: str) -> str:
     value = "".join(_secrets.choice(string.ascii_letters + string.digits) for _ in range(48))
     put(db, name, value)
     return value
+
+
+def get_settings_ssh_port() -> int:
+    return get_settings().forgejo_ssh_port
 
 
 def hostname() -> str:
