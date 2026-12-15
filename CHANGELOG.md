@@ -7,6 +7,7 @@ Versions follow `vMAJOR.MINOR.PATCH`; the image is stamped with
 
 ## [Unreleased]
 
+- **The update agent refreshes itself after a successful update.** Until now the copy installed once kept running forever (a stack installed in October still had October's agent, without the rollback fix, the non-root switch or the newer actions); a reinstall was the only way.
 - **A host's own mail can go to another stack's Mailpit** (a host's *Alert mail server* field, for a host a Director looks after); the heartbeat then doesn't look for it in this stack's Mailpit. Migration 0046. **Admin → Mail → Mail from other hosts** publishes the stack's mail port on its address (through the update agent) so other stacks' hosts can send to it.
 - **A removed environment account's rotation policy is dropped** instead of failing forever.
 - **A Linux VM that lost LABaPe's SSH key is repaired automatically** during account rotation: the key is put back through the guest agent (no SSH, no password) and the rotation retried once; if the agent can't, the error says why.

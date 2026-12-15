@@ -45,6 +45,7 @@ Migrations: **0046** (`kvm_hosts.alert_mail`, design §93). New agent actions: `
 |---|---|
 | kvm1 / OZ | Runs the working tree deployed with `deploy-web.sh` (so `~/LABaPe-web` is dirty): redeploy from clean `main` when done. Forgejo at `labgit.jlm.abq` with the mirror, the `labape/environments` repository and the CI runner (`labape-forgejo-runner`) running |
 | lab2 | `l2lin1` was rebuilt on 2026-12-15 (its `~/.ssh` was broken inside the guest; taint `null_resource.vm_from_template` and redeploy); all rotations pass. 7,250 failed `secret.rotate`/`secret.check` jobs (the retry loop) and their logs were deleted, the newest 20 kept; 91 other failed jobs remain as history |
+| pi1 (the Director) | The primary stable stack; runs containers only, no VMs. Update agent reinstalled and the API and worker switched to the service user (uid 1005) on 2026-12-15; its own mail goes to its own Mailpit (`172.21.21.16:1025`, published for garagepc too) |
 | Test data left | None known; the `zz-` test repositories, tokens and the `zzsrc` environment were removed |
 
 ## 5. Gotchas learned
