@@ -98,3 +98,21 @@ def test_a_refusal_is_looked_at_twice_before_it_counts(db_reset, monkeypatch):
             raise AssertionError("a refusal that stays should raise")
         except H.CheckError as exc:
             assert "refuse the stored password" in str(exc) and not answers
+
+
+def test_a_held_back_rotation_shows_as_waiting_and_clears(db_reset, client):
+    from test_api import _admin_session
+    _admin_session(client)
+    with session_factory()() as db:
+        e, p = _env_policy(db, "shut off")
+        assert rotation.schedule(db) == []
+        assert rotation.shown_status(db.get(SecretPolicy, p.id)) == "waiting"
+        pid = p.id
+    row = next(x for x in client.get("/api/admin/secrets").json()["policies"] if x["id"] == pid)
+    assert row["status"] == "waiting" and "VMs are off" in row["last_error"]
+    with session_factory()() as db:
+        db.merge(HostStats(kvm_host_id=1, collected_at=utcnow(), stats={"vms": [{"name": "app1", "state": "running", "online": True}]}))
+        db.commit()
+        rotation.schedule(db)                                    # the VMs are on: the note goes (and the rotation is queued)
+        assert db.get(SecretPolicy, pid).last_error == ""
+        assert rotation.shown_status(db.get(SecretPolicy, pid)) == "ok"

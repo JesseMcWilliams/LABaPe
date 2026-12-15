@@ -82,8 +82,9 @@ export function StatusChip({ p }: { p: SecretPolicy }) {
   if (p.needs_elevated && !p.elevated_ref)
     return <Tooltip title="Rotates once an elevated account is chosen on its page; a reminder until then">
       <Chip size="small" label="reminder" /></Tooltip>;
-  const color = p.status === "ok" ? "success" : p.status === "failed" ? "error" : "default";
-  return <Chip size="small" color={color} label={p.status} />;
+  const color = p.status === "ok" ? "success" : p.status === "failed" ? "error" : p.status === "waiting" ? "warning" : "default";
+  const chip = <Chip size="small" color={color} label={p.status} />;
+  return p.status === "waiting" ? <Tooltip title={p.last_error}><span>{chip}</span></Tooltip> : chip;
 }
 
 /** Show a stored platform secret people need to use (the Authentik administrator's password); audited, never kept in the page. */

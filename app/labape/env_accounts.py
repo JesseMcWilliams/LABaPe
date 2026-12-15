@@ -224,24 +224,28 @@ def rotate(db: Session, env: Environment, name: str, log) -> str:
     inv2 = _per_host(inv, targets, {h: {"labape_new_pw": new[h]} for h in targets})
     windows = [h for h in targets if (_hosts(inv).get(h) or {}).get("ansible_connection") == "winrm"]
     linux = [h for h in targets if h not in windows]
-    failed = []
+    failed, why = [], {}
     if windows:
         module = "microsoft.ad.user" if a["kind"] == "domain" else "ansible.windows.win_user"
         res = _ansible(inv2, ":".join(windows), module,
                        {"name": name, "password": "{{ labape_new_pw }}", "update_password": "always"},
                        scrub=tuple(new.values()))
         failed += [h for h in windows if res.get(h) not in ("ok", "changed")]
+        why.update(getattr(res, "errors", {}))
     if linux:
         res = _ansible(inv2, ":".join(linux), "ansible.builtin.user",
                        {"name": name, "password": "{{ labape_new_pw | password_hash('sha512') }}", "update_password": "always"},
                        scrub=tuple(new.values()), task={"become": True})
         failed += [h for h in linux if res.get(h) not in ("ok", "changed")]
+        why.update(getattr(res, "errors", {}))
     if local:
         for h in targets:
             if h not in failed:
                 put_secret(db, vm_passwords.name(env.id, h, f"account/{name}"), new[h])
     if failed:
-        raise AccessError(f"couldn't set {name}'s new password on {', '.join(failed)}; "
+        detail = "; ".join(f"{h}: {why[h][:160]}" for h in failed if why.get(h))
+        raise AccessError(f"couldn't set {name}'s new password on {', '.join(failed)}"
+                          + (f" ({detail})" if detail else "") + "; "
                           + ("the others have theirs, stored" if local else
                              f"the other hosts may already have it (it's in the secret store as {candidate}), "
                              "the stored one is unchanged"))

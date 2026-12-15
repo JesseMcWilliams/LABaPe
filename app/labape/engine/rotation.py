@@ -31,6 +31,7 @@ log = logging.getLogger("labape.rotation")
 RETRY_HOURS = 1                       # after a first failure; each further one doubles it, up to a day
 MAX_RETRY_HOURS = 24
 STATS_FRESH = dt.timedelta(minutes=10)
+WAITING = "waiting: the environment's VMs are off; it rotates once they are on"
 RESTART_INTERVAL_HOURS = 168          # restart-needing rotations: weekly, in the window (question 81)
 ELEVATED_PREFIX = "elevated/"
 
@@ -647,6 +648,11 @@ def _succeeded(p: SecretPolicy) -> None:
     p.params = {k: v for k, v in (p.params or {}).items() if k != "fails"}
 
 
+def shown_status(p: SecretPolicy) -> str:
+    """The status the pages show: 'waiting' while a rotation is held back because the VMs are off."""
+    return "waiting" if p.last_error == WAITING and p.status != "running" else p.status
+
+
 def env_vms_off(db: Session, p: SecretPolicy) -> bool:
     """True when the host's fresh stats say none of the policy's environment's VMs is running: a rotation would only
     fail (and look like a broken password), so it waits until they are on. Unknown (no fresh stats): False, try."""
@@ -702,13 +708,16 @@ def schedule(db: Session, now: dt.datetime | None = None) -> list[int]:
     busy = {(j.params or {}).get("policy_id") for j in db.scalars(
         select(Job).where(Job.type == "secret.rotate", Job.state.in_(("queued", "running"))))}
     queued = []
+    for p in db.scalars(select(SecretPolicy).where(SecretPolicy.last_error == WAITING)):
+        if not env_vms_off(db, p):                  # the VMs are on again: no longer waiting, whatever the date says
+            p.last_error = ""
+            db.commit()
     for p in due(db, now):
         if p.id in busy or p.status == "running":
             continue
         if p.kind in ENV_KINDS and env_vms_off(db, p):
-            note = "waiting: the environment's VMs are off; it rotates once they are on"
-            if p.last_error != note:
-                p.last_error = note
+            if p.last_error != WAITING:
+                p.last_error = WAITING
                 db.commit()
             continue
         if uses_agent(db, p.kind):
