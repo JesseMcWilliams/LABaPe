@@ -7,8 +7,11 @@ sign-in through the stack's provider, and reset the break-glass password.
 """
 from __future__ import annotations
 
+import re
 import secrets as _secrets
 import string
+
+import httpx
 
 from sqlalchemy.orm import Session
 
@@ -55,6 +58,30 @@ def hostname() -> str:
     return get_settings().forgejo_hostname.strip().lower()
 
 
+HEALTH_URL = "http://labape-forgejo:3000/api/healthz"       # on the stack's own network
+
+
+def probe(timeout: float = 3.0) -> tuple[bool, str]:
+    """(answers, what it said): Forgejo's own health endpoint, which also pings its database."""
+    try:
+        r = httpx.get(HEALTH_URL, timeout=timeout)
+        if r.status_code == 200 and r.json().get("status") == "pass":
+            return True, "answers; its database answers"
+        return False, f"health check answered HTTP {r.status_code}"
+    except (httpx.HTTPError, ValueError) as exc:
+        return False, f"doesn't answer ({exc.__class__.__name__})"
+
+
+def check(db: Session) -> dict | None:
+    """The dashboard's row for Forgejo, or None when this stack has none."""
+    host = hostname()
+    if not host:
+        return None
+    ok, said = probe()
+    return {"name": "forgejo", "display_name": "Forgejo (git hosting)", "status": "ok" if ok else "error",
+            "message": f"https://{host}/ {said}", "url": f"https://{host}/"}
+
+
 def status(db: Session) -> dict:
     """What the Admin page shows: where Forgejo is, and which of its secrets the platform store holds."""
     host = hostname()
@@ -63,7 +90,7 @@ def status(db: Session) -> dict:
             "ssh_port": ssh_port, "clone_ssh": f"ssh://git@{host}:{ssh_port}/" if host else "",
             "admin_user": ADMIN_USER, "admin_groups": [ADMIN_GROUP, USER_GROUP],
             "oidc_secret_stored": bool(get(db, "oidc_secret")), "admin_password_stored": bool(get(db, "admin_password")),
-            "agent": update.agent_installed(), "busy": update.busy() if update.agent_installed() else False}
+            "health": dict(zip(("ok", "detail"), probe())) if host else None, "agent": update.agent_installed(), "busy": update.busy() if update.agent_installed() else False}
 
 
 def queue(op: str, actor: str) -> dict:

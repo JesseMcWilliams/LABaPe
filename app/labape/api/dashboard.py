@@ -308,8 +308,10 @@ def _notifications(db: Session) -> list[dict]:
 
 @router.get("/admin")
 async def admin_health(db: Session = Depends(get_db), _: Principal = Depends(require_roles("admin"))):
+    from .. import forgejo
+    row = await run_in_threadpool(forgejo.check, db)
     return {"auth": await _auth(db), "secrets": await run_in_threadpool(_secrets, db), "notifications": _notifications(db),
-            "version": version.status(db)}
+            "services": [row] if row else [], "version": version.status(db)}
 
 
 @router.post("/admin/check-updates")

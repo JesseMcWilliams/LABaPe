@@ -9,6 +9,11 @@
 #   ctl.sh admin-store  the break-glass administrator's password from the Forgejo volume into the platform store
 #   ctl.sh reset-admin  a new break-glass password, set in Forgejo and kept in the platform store
 #
+#   ctl.sh ensure [NAME]   set Forgejo up on a stack that has none yet: the name (git.<domain of the web name> unless
+#                       given), its certificate name, the container, the break-glass account and sign-in
+#   ctl.sh post-update  what the update agent runs after an update: `ensure` when no name is set yet and the host
+#                       can carry it (a name derivable from the web name, at least 2 GB of memory), else nothing
+#
 # The client secret and the passwords live in the platform store (OpenBao by default) and pass through pipes and
 # the environment by name only: never a command line on the host. One line on success is the last thing printed.
 set -euo pipefail
@@ -94,9 +99,46 @@ reset_admin() {
   fi
 }
 
+wait_up() {
+  local i
+  for i in $(seq 60); do
+    fj wget -q -O /dev/null http://127.0.0.1:3000/api/healthz >/dev/null 2>&1 && return 0
+    sleep 5
+  done
+  return 1
+}
+
+ensure() {
+  local host="${1:-}" web mem
+  dc config --services 2>/dev/null | grep -qx labape-forgejo || { say "Forgejo isn't part of this stack (parked by the installer)"; return 0; }
+  [ -n "$host" ] || host="$(envget LABAPE_FORGEJO_HOSTNAME)"
+  if [ -z "$host" ]; then
+    web="$(envget LABAPE_HOSTNAME)"
+    if [[ "$web" =~ ^[0-9.]+$ ]] || [[ "$web" != *.* ]]; then
+      say "no domain to build Forgejo's name from ($web); to enable it: bash container/forgejo/ctl.sh ensure <name>"; return 0
+    fi
+    mem="$(awk '/^MemTotal:/ { print int($2 / 1024) }' "${FORGEJO_MEMINFO:-/proc/meminfo}" 2>/dev/null || echo 0)"
+    [ "${mem:-0}" -ge 2000 ] || { say "this host has under 2 GB of memory, so Forgejo isn't enabled; to enable it: bash container/forgejo/ctl.sh ensure <name>"; return 0; }
+    host="git.${web#*.}"
+  fi
+  host="$(printf '%s' "$host" | tr 'A-Z' 'a-z')"
+  envset LABAPE_FORGEJO_HOSTNAME "$host"
+  [ -n "$(envget LABAPE_FORGEJO_SSH_PORT)" ] || envset LABAPE_FORGEJO_SSH_PORT 2222
+  # The name joins the web certificate; the API and Caddy learn it from .env.
+  if [ "$(envget LABAPE_CADDYFILE)" = Caddyfile.names ]; then bash "$C/caddy/web-tls.sh" renew; fi
+  dc up -d labape-api caddy labape-forgejo-init labape-forgejo >/dev/null 2>&1 || die "couldn't start Forgejo"
+  wait_up || die "Forgejo didn't answer within 5 minutes (docker compose logs labape-forgejo)"
+  fj sh /labape/bootstrap.sh >/dev/null
+  admin_store
+  oidc
+}
+
 case "${1:-}" in
+  ensure) shift; ensure "$@" ;;
+  post-update)
+    if [ -n "$(envget LABAPE_FORGEJO_HOSTNAME)" ]; then say "already set up"; else ensure; fi ;;
   oidc) oidc ;;
   admin-store) admin_store ;;
   reset-admin) reset_admin ;;
-  *) echo "usage: ctl.sh oidc | admin-store | reset-admin" >&2; exit 1 ;;
+  *) echo "usage: ctl.sh oidc | admin-store | reset-admin | ensure [name] | post-update" >&2; exit 1 ;;
 esac

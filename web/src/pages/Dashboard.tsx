@@ -39,6 +39,7 @@ interface Check { name: string; display_name: string; status: "ok" | "error" | "
 interface AdminHealth {
   auth: (Check & { enabled: boolean; last_sign_in: string | null })[];
   secrets: Check[];
+  services?: (Check & { url?: string })[];
   notifications: (Check & { enabled: boolean; summary: string; last: { at: string; ok: boolean; error: string } | null })[];
   version: {
     current: string; latest: string; url: string; error: string; checked_at: string | null; update_available: boolean;
@@ -568,6 +569,10 @@ export default function Dashboard() {
             <CheckList title="Secrets and certificates" items={health.secrets} extra={(c) => c.name === "platform_ca" && c.status === "ok"
               ? <Link href="/api/ca/root.crt" variant="caption">Download the root certificate (trust it in browsers)</Link>
               : null} />
+            {health.services && health.services.length > 0 && (
+              <CheckList title="Services" items={health.services} extra={(c) => c.url
+                ? <Link href={c.url as string} target="_blank" rel="noreferrer" variant="caption">Open {c.display_name as string}</Link> : null} />
+            )}
             <CheckList title="Notifications" items={health.notifications} fixes={fixes} onFix={setFixing} extra={(c) => {
               const last = c.last as { at: string; ok: boolean; error: string } | null;
               return <>
