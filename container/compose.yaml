@@ -65,6 +65,7 @@ x-labape: &labape
     LABAPE_UID: ${LABAPE_UID:-}
     LABAPE_GID: ${LABAPE_GID:-}
     LABAPE_EXTRA_GIDS: ${LABAPE_EXTRA_GIDS:-}
+    LABAPE_DATA_ROOT: ${LABAPE_DATA_ROOT:-/data}      # the entrypoint hands LABaPe's own folders under it to the service user
   secrets: [database_url, tofu_pg_conn, secret_key, oidc_client_secret, ca_password]
   volumes:
     - labape-data:/var/lib/labape

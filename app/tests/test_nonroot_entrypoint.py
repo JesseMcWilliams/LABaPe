@@ -68,4 +68,19 @@ def test_the_update_agent_applies_the_acme_lifetime():
 
 def test_the_linked_backups_folder_is_made_the_service_users():
     text = (Path(__file__).resolve().parents[2] / "container" / "entrypoint.sh").read_text(encoding="utf-8")
-    assert "/data/backups/linked" in text and "/data/VMs/LABaPe/.labape-files" in text
+    assert "/data/backups/linked" in text
+
+
+def test_every_start_hands_over_the_folders_labape_makes_under_the_data_root():
+    """An update recreates the containers, so the entrypoint is where root-era leftovers are caught (design §23.3)."""
+    import subprocess
+    entry = ROOT / "container" / "entrypoint.sh"
+    text = entry.read_text(encoding="utf-8")
+    for name in (".downloads", ".uploads", "packer-build", ".labape-files", "templates/*.json", "$root_data/backups", "installers files", "$root_data/isos"):
+        assert name in text, name
+    assert "-user root" in text and "-not -path '*/.git/*'" in text      # only root's, never the admin's own trees
+    compose = (ROOT / "container" / "compose.yaml").read_text(encoding="utf-8")
+    assert "LABAPE_DATA_ROOT: ${LABAPE_DATA_ROOT:-/data}" in compose     # the entrypoint needs to know where
+    bash = __import__("shutil").which("bash")
+    if bash:
+        assert subprocess.run([bash, "-n", str(entry)], capture_output=True).returncode == 0
