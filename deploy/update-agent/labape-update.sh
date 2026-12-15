@@ -359,6 +359,33 @@ if [ "$ACTION" = ca_lifetime ]; then
   exit 0
 fi
 
+if [ "$ACTION" = dns ]; then
+  # Admin -> DNS (design §92): start or stop the resolver (compose profile dns). It listens on the stack's address only,
+  # LABAPE_DNS_BIND in .env, so the host's own resolver on 127.0.0.53 is left alone. The hosts file is LABaPe's to write.
+  case "$TARGET" in
+    enable)
+      addr="$(field "$U/processing.json" address)"
+      [[ "$addr" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || { status failed checking "no valid address for the resolver"; finish; exit 0; }
+      status running applying "DNS: starting the resolver on $addr"
+      if grep -q '^LABAPE_DNS_BIND=' "$C/.env"; then sed -i "s|^LABAPE_DNS_BIND=.*|LABAPE_DNS_BIND=$addr|" "$C/.env"; else echo "LABAPE_DNS_BIND=$addr" >> "$C/.env"; fi
+      for i in 1 2 3 4 5 6 7 8 9 10; do [ -s "$U/dns/Corefile" ] && break; sleep 2; done
+      if out="$(cd "$C" && "${COMPOSE[@]}" --profile dns up -d --force-recreate labape-dns 2>&1)"; then
+        echo "{\"running\": true, \"address\": \"$addr\", \"at\": \"$(date -u +%FT%TZ)\"}" > "$U/dns.json"
+        status succeeded done "DNS: the resolver answers on $addr port 53"
+      else
+        status failed applying "DNS: the resolver didn't start: $(printf '%s' "$out" | tail -n 1)"
+      fi ;;
+    disable)
+      status running applying "DNS: stopping the resolver"
+      (cd "$C" && "${COMPOSE[@]}" --profile dns rm -sf labape-dns >/dev/null 2>&1) || true
+      echo "{\"running\": false, \"at\": \"$(date -u +%FT%TZ)\"}" > "$U/dns.json"
+      status succeeded done "DNS: the resolver is stopped" ;;
+    *) status failed checking "unknown DNS operation $TARGET" ;;
+  esac
+  finish
+  exit 0
+fi
+
 if [ "$ACTION" = webproxy ]; then
   # Admin -> Web proxy (design §88): container/caddy/proxy_sites.py apply (the request's `entries`) or refresh. A new set
   # is checked with `caddy validate` before Caddy reloads; on failure the previous set is put back.

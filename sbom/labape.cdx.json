@@ -9587,6 +9587,32 @@
    ]
   },
   {
+   "bom-ref": "image:coredns/coredns:1.12.4",
+   "type": "container",
+   "name": "coredns/coredns:1.12.4",
+   "version": "1.12.4",
+   "purl": "pkg:oci/coredns?repository_url=coredns/coredns&tag=1.12.4",
+   "description": "The stack's internal DNS (optional, the dns profile)",
+   "licenses": [
+    {
+     "license": {
+      "id": "Apache-2.0"
+     }
+    }
+   ],
+   "scope": "required",
+   "properties": [
+    {
+     "name": "labape:group",
+     "value": "container images"
+    },
+    {
+     "name": "labape:declared-in",
+     "value": "container/compose.yaml"
+    }
+   ]
+  },
+  {
    "bom-ref": "image:code.forgejo.org/forgejo/runner:12.13.3",
    "type": "container",
    "name": "code.forgejo.org/forgejo/runner:12.13.3",
@@ -9936,6 +9962,10 @@
   },
   {
    "ref": "image:codeberg.org/forgejo/forgejo:15.0.13-rootless",
+   "dependsOn": []
+  },
+  {
+   "ref": "image:coredns/coredns:1.12.4",
    "dependsOn": []
   },
   {

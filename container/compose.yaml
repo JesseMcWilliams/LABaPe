@@ -222,6 +222,22 @@ services:
       timeout: 5s
       retries: 10
 
+  # The stack's internal DNS (design §92), off until Admin -> DNS enables it: the `dns` profile. CoreDNS answers from the
+  # hosts file LABaPe writes into update/dns/ and forwards everything else; it listens on 5353 inside and is published
+  # on port 53 of one address of the host (LABAPE_DNS_BIND, set by the update agent), so the host's own resolver keeps 127.0.0.53.
+  labape-dns:
+    image: coredns/coredns:1.12.4
+    profiles: [dns]
+    restart: unless-stopped
+    logging: *logging
+    user: "${LABAPE_UID:-1000}:${LABAPE_GID:-1000}"
+    command: ["-conf", "/dns/Corefile"]
+    ports:
+      - "${LABAPE_DNS_BIND:-127.0.0.1}:53:5353/udp"
+      - "${LABAPE_DNS_BIND:-127.0.0.1}:53:5353/tcp"
+    volumes:
+      - ./update/dns:/dns:ro
+
   # A Forgejo Actions runner (design §91), off until Admin -> Forgejo -> Set up a CI runner: the `runner` profile.
   # Jobs run in this container itself (label `host`), which has no access to the Docker socket and no stack
   # secrets; it is on the stack's network and reaches Forgejo, not the other way round.
