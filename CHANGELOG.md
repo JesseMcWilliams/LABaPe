@@ -7,6 +7,7 @@ Versions follow `vMAJOR.MINOR.PATCH`; the image is stamped with
 
 ## [Unreleased]
 
+- **Environment definitions in Forgejo and a Source section (batch F5, design §90).** LABaPe commits each environment's definition to `labape/environments` when it changes; the environment page links to the file, its history and the latest commit. Set up from Admin -> Forgejo.
 - **Forgejo mirror of LABaPe (batch F5, item 1, design §89).** Admin -> Forgejo -> Mirror the LABaPe repository makes a private organization `labape` and a pull mirror of this stack's repository that Forgejo refreshes every 8 hours.
 - **Web proxy (batch F4, design §88).** Admin -> Web proxy shows what Caddy serves and adds or removes extra sites (a name, an upstream, anyone or signed-in admins only); the update agent writes them as Caddy snippets, adds the names to the web certificate, checks them with `caddy validate` and reloads, putting the previous set back if the check fails.
 - **Forgejo operations (batch F3, design §87).** A Forgejo row on the dashboard and an **Admin -> Forgejo** page (address, health, set up sign-in, show or reset the break-glass password); Forgejo mails through the stack's Mailpit; the stack backup and restore carry its database and volumes; the update agent keeps a copy of its database before an update and, on a stack without Forgejo, sets it up afterwards when it can (`container/forgejo/ctl.sh post-update`). A finished `-init` container no longer raises a monitoring alert.

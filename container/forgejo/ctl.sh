@@ -7,6 +7,7 @@
 #                       secret stored with `labape forgejo-secret put oidc_secret`), Forgejo's authentication source,
 #                       and the password form off (LABAPE_FORGEJO_PASSWORD_SIGNIN=false). Safe to run again.
 #   ctl.sh mirror [URL [NAME]]  a private pull mirror of LABaPe (this checkout's origin) in the organization `labape`
+#   ctl.sh envrepo      the repository labape/environments for environment definitions, and the API's token for it
 #   ctl.sh admin-store  the break-glass administrator's password from the Forgejo volume into the platform store
 #   ctl.sh reset-admin  a new break-glass password, set in Forgejo and kept in the platform store
 #
@@ -100,37 +101,68 @@ reset_admin() {
   fi
 }
 
-# A mirror of the LABaPe repository (design §89): the organization `labape` and a pull mirror of this checkout's origin
-# (or the URL given) that Forgejo refreshes on its own every 8 hours. The access token is made for the break-glass
-# account, passed by name (-e FJ_TOKEN) and deleted again at the end; it never reaches a command line on the host.
+# Forgejo's HTTP API from the host (design §89, §90). A token is made for the break-glass account with
+# `forgejo admin user generate-access-token`, passed into the container by name (-e FJ_TOKEN) and removed again
+# (drop_token, a row in Forgejo's database); it never reaches a command line on the host.
+TOK=""
+new_token() {   # NAME SCOPES: sets TOK
+  TOK="$(fj forgejo admin user generate-access-token --username "$ADMIN_USER" --token-name "$1" --scopes "$2" --raw 2>/dev/null | tail -n 1)" \
+    || die "couldn't make an access token for $ADMIN_USER (is the break-glass account there? run ctl.sh reset-admin)"
+  [ -n "$TOK" ] || die "Forgejo gave no access token"
+}
+drop_token() { dc exec -T postgres psql -U labape -d forgejo -qc "delete from access_token where name = '$1'" >/dev/null 2>&1 || true; }
+fjapi() {   # METHOD PATH [JSON]: the HTTP status on the first line, then the answer
+  (cd "$C" && FJ_TOKEN="$TOK" "${COMPOSE[@]}" exec -T -e FJ_TOKEN labape-forgejo sh -c \
+    'curl -s -o /tmp/fj.out -w "%{http_code}" -X "$1" -H "Authorization: token $FJ_TOKEN" -H "Content-Type: application/json" ${3:+-d "$3"} "http://127.0.0.1:3000/api/v1$2"; echo; cat /tmp/fj.out; rm -f /tmp/fj.out' sh "$@")
+}
+ORG=labape
+ensure_org() {
+  local body code
+  body="$(fjapi GET "/orgs/$ORG")"; code="${body%%$'\n'*}"
+  if [ "$code" = 404 ]; then
+    body="$(fjapi POST /orgs "{\"username\":\"$ORG\",\"visibility\":\"private\",\"full_name\":\"LABaPe\"}")"; code="${body%%$'\n'*}"
+    [ "$code" = 201 ] || return 1
+  fi
+}
+
+# A mirror of the LABaPe repository (design §89): a pull mirror of this checkout's origin (or the URL given) in the
+# organization `labape`, which Forgejo refreshes on its own every 8 hours.
 mirror() {
-  local url="${1:-}" name="${2:-LABaPe}" org=labape tok tname="labape-mirror-$$" code body
+  local url="${1:-}" name="${2:-LABaPe}" tname="labape-mirror-$$" code body
   [ -n "$url" ] || url="$(git -C "$REPO" remote get-url origin 2>/dev/null || true)"
   [[ "$url" =~ ^https?://[^@[:space:]]+$ ]] || die "no public https address to mirror (this checkout's origin is '${url:-none}'): ctl.sh mirror <https-url> [name]"
   [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] || die "the repository name '$name' isn't valid"
-  tok="$(fj forgejo admin user generate-access-token --username "$ADMIN_USER" --token-name "$tname" --scopes write:organization,write:repository --raw 2>/dev/null | tail -n 1)" \
-    || die "couldn't make an access token for $ADMIN_USER (is the break-glass account there? run ctl.sh reset-admin)"
-  [ -n "$tok" ] || die "Forgejo gave no access token"
-  drop_token() { dc exec -T postgres psql -U labape -d forgejo -qc "delete from access_token where name = '$tname'" >/dev/null 2>&1 || true; }
-  fjapi() {   # METHOD PATH [JSON]: the HTTP status on the last line
-    (cd "$C" && FJ_TOKEN="$tok" "${COMPOSE[@]}" exec -T -e FJ_TOKEN labape-forgejo sh -c \
-      'curl -s -o /tmp/fj.out -w "%{http_code}" -X "$1" -H "Authorization: token $FJ_TOKEN" -H "Content-Type: application/json" ${3:+-d "$3"} "http://127.0.0.1:3000/api/v1$2"; echo; cat /tmp/fj.out; rm -f /tmp/fj.out' sh "$@")
-  }
-  body="$(fjapi GET "/orgs/$org")"; code="${body%%$'\n'*}"
-  if [ "$code" = 404 ]; then
-    body="$(fjapi POST /orgs "{\"username\":\"$org\",\"visibility\":\"private\",\"full_name\":\"LABaPe\"}")"; code="${body%%$'\n'*}"
-    [ "$code" = 201 ] || { drop_token; die "couldn't make the organization $org (HTTP $code)"; }
-  fi
-  body="$(fjapi GET "/repos/$org/$name")"; code="${body%%$'\n'*}"
+  new_token "$tname" write:organization,write:repository
+  ensure_org || { drop_token "$tname"; die "couldn't make the organization $ORG"; }
+  body="$(fjapi GET "/repos/$ORG/$name")"; code="${body%%$'\n'*}"
   if [ "$code" = 200 ]; then
-    body="$(fjapi POST "/repos/$org/$name/mirror-sync")"; code="${body%%$'\n'*}"
-    say "the mirror https://$(envget LABAPE_FORGEJO_HOSTNAME)/$org/$name exists; asked it to fetch now (HTTP $code)"
+    body="$(fjapi POST "/repos/$ORG/$name/mirror-sync")"; code="${body%%$'\n'*}"
+    say "the mirror https://$(envget LABAPE_FORGEJO_HOSTNAME)/$ORG/$name exists; asked it to fetch now (HTTP $code)"
   else
-    body="$(fjapi POST /repos/migrate "{\"clone_addr\":\"$url\",\"repo_name\":\"$name\",\"repo_owner\":\"$org\",\"service\":\"git\",\"mirror\":true,\"mirror_interval\":\"8h0m0s\",\"private\":true}")"; code="${body%%$'\n'*}"
-    [ "$code" = 201 ] || { drop_token; die "Forgejo wouldn't mirror $url (HTTP $code: $(printf '%s' "${body#*$'\n'}" | head -c 200))"; }
-    say "mirroring $url into https://$(envget LABAPE_FORGEJO_HOSTNAME)/$org/$name (private, every 8 hours; the first copy can take a minute)"
+    body="$(fjapi POST /repos/migrate "{\"clone_addr\":\"$url\",\"repo_name\":\"$name\",\"repo_owner\":\"$ORG\",\"service\":\"git\",\"mirror\":true,\"mirror_interval\":\"8h0m0s\",\"private\":true}")"; code="${body%%$'\n'*}"
+    [ "$code" = 201 ] || { drop_token "$tname"; die "Forgejo wouldn't mirror $url (HTTP $code: $(printf '%s' "${body#*$'\n'}" | head -c 200))"; }
+    say "mirroring $url into https://$(envget LABAPE_FORGEJO_HOSTNAME)/$ORG/$name (private, every 8 hours; the first copy can take a minute)"
   fi
-  drop_token
+  drop_token "$tname"
+}
+
+# The repository of environment definitions (design §90): `labape/environments`, where LABaPe commits each
+# environment's definition when it changes, and the token LABaPe's API uses to do it (kept in the platform store,
+# scope: repositories only, held by the break-glass account). Safe to run again: it makes a new token.
+envrepo() {
+  local body code tname=labape-envrepo
+  new_token "$tname.tmp.$$" write:organization,write:repository
+  ensure_org || { drop_token "$tname.tmp.$$"; die "couldn't make the organization $ORG"; }
+  body="$(fjapi GET "/repos/$ORG/environments")"; code="${body%%$'\n'*}"
+  if [ "$code" = 404 ]; then
+    body="$(fjapi POST "/orgs/$ORG/repos" '{"name":"environments","private":true,"auto_init":true,"default_branch":"main","description":"Environment definitions, committed by LABaPe"}')"; code="${body%%$'\n'*}"
+    [ "$code" = 201 ] || { drop_token "$tname.tmp.$$"; die "couldn't make the repository (HTTP $code)"; }
+  fi
+  drop_token "$tname.tmp.$$"
+  drop_token "$tname"
+  new_token "$tname" write:repository,read:repository
+  printf '%s\n' "$TOK" | store_put api_token
+  say "environment definitions are committed to https://$(envget LABAPE_FORGEJO_HOSTNAME)/$ORG/environments; the API's token is in the platform store"
 }
 
 wait_up() {
@@ -173,7 +205,8 @@ case "${1:-}" in
     if [ -n "$(envget LABAPE_FORGEJO_HOSTNAME)" ]; then say "already set up"; else ensure; fi ;;
   oidc) oidc ;;
   mirror) shift; mirror "$@" ;;
+  envrepo) envrepo ;;
   admin-store) admin_store ;;
   reset-admin) reset_admin ;;
-  *) echo "usage: ctl.sh oidc | mirror [url [name]] | admin-store | reset-admin | ensure [name] | post-update" >&2; exit 1 ;;
+  *) echo "usage: ctl.sh oidc | mirror [url [name]] | envrepo | admin-store | reset-admin | ensure [name] | post-update" >&2; exit 1 ;;
 esac

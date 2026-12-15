@@ -70,9 +70,9 @@ A new **Admin → Web proxy** page, read first, then writes.
 ## 6. Where Forgejo could serve LABaPe (batch F5, ideas, none decided)
 
 1. The project's own repository mirrored or hosted there, with the release signers' tags. **Built 2026-12-15 as a pull mirror (design §89).**
-2. Environment definitions and Ansible content (roles, `package_catalog.yml` overrides) kept in a repo an environment can pull from.
+2. Environment definitions and Ansible content (roles, `package_catalog.yml` overrides) kept in a repo an environment can pull from. **Definitions are committed as a record (design §90); pulling content into a deploy is not built.**
 3. The stack's documents and generated guides kept in a wiki or repo.
 4. Forgejo Actions runners as a lab service (a separate batch and a question of its own).
-5. A "Source" tab on an environment linking to its repository.
+5. A "Source" tab on an environment linking to its repository. **Built as a Source section (design §90).**
 
 Each needs its own question when it is picked up (question 243).

@@ -54,3 +54,9 @@ def apply_oidc(request: Request, db: Session = Depends(get_db), p: Principal = D
 def mirror_repo(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_roles("admin"))):
     """A private pull mirror of LABaPe's own repository in Forgejo (or a fetch now, when it exists)."""
     return _queue("mirror", "forgejo.mirror", request, db, p)
+
+
+@router.post("/envrepo")
+def envrepo_setup(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_roles("admin"))):
+    """Make the repository for environment definitions and the API's token for it (design §90)."""
+    return _queue("envrepo", "forgejo.envrepo", request, db, p)

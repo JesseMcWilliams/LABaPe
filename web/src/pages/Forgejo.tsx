@@ -81,6 +81,11 @@ export default function Forgejo() {
               title="Makes the private organization labape and a pull mirror of this stack's LABaPe repository that Forgejo refreshes every 8 hours; run again to fetch now.">
               Mirror the LABaPe repository
             </Button>
+            {" "}
+            <Button variant="outlined" disabled={!agentOk} onClick={() => void queue("/api/admin/forgejo/envrepo", "Asked the update agent to set up the environments repository.")}
+              title="Makes labape/environments, where LABaPe commits each environment's definition, and the token the API uses for it. Safe to run again.">
+              Set up the environments repository
+            </Button>
           </div>
         </Stack>
       </Paper>

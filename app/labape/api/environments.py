@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import appsettings, env_accounts, leases, ostargets, quotas, remote, spread, timezones
+from .. import appsettings, env_accounts, envrepo, leases, ostargets, quotas, remote, spread, timezones
 from ..db import get_db
 from ..catalog import CatalogError, expand, installer_mismatch, package_platforms, platforms
 from ..errors import FieldError
@@ -450,6 +450,7 @@ def create_env(body: EnvironmentIn, request: Request, db: Session = Depends(get_
     if body.draft:                               # D185: kept, not deployed (status "new")
         audit(db, p.username, "environment.draft", object_type="environment", object_id=e.id,
               detail={"spec": e.spec}, source_ip=client_ip(request))
+        envrepo.record(db, e, "drafted", p.username)
         return {"environment": _out(db, e, True), "job_id": None}
     try:
         job = _queue(db, e, "environment.deploy", p)
@@ -462,6 +463,7 @@ def create_env(body: EnvironmentIn, request: Request, db: Session = Depends(get_
         raise
     audit(db, p.username, "environment.create", object_type="environment", object_id=e.id,
           detail={"spec": e.spec, "job": job.id}, source_ip=client_ip(request))
+    envrepo.record(db, e, "created", p.username)
     return {"environment": _out(db, e, True), "job_id": job.id}
 
 
@@ -484,6 +486,12 @@ def get_env(env_id: int, db: Session = Depends(get_db), p: Principal = Depends(c
     return _out(db, e, is_owner(db, p, "environment", e.id))
 
 
+@router.get("/{env_id}/source")
+def env_source(env_id: int, db: Session = Depends(get_db), p: Principal = Depends(current_principal)):
+    """Where the environment's definition is kept in Forgejo, with its latest commit (design §90)."""
+    return envrepo.source(db, _get(db, env_id, p))
+
+
 @router.put("/{env_id}/draft")
 def save_draft(env_id: int, body: EnvironmentIn, request: Request, db: Session = Depends(get_db),
                p: Principal = Depends(require_roles("deployer", "template_editor"))):
@@ -500,6 +508,7 @@ def save_draft(env_id: int, body: EnvironmentIn, request: Request, db: Session =
     db.commit()
     audit(db, p.username, "environment.draft", object_type="environment", object_id=e.id,
           detail={"spec": e.spec}, source_ip=client_ip(request))
+    envrepo.record(db, e, "draft changed", p.username)
     return _out(db, e, True)
 
 
@@ -523,6 +532,7 @@ def redeploy(env_id: int, request: Request, db: Session = Depends(get_db),
     job = _queue(db, e, "environment.deploy", p)
     audit(db, p.username, "environment.deploy", object_type="environment", object_id=e.id, detail={"job": job.id},
           source_ip=client_ip(request))
+    envrepo.record(db, e, "deploy requested", p.username)
     return {"job_id": job.id}
 
 
@@ -537,8 +547,10 @@ def delete_record(env_id: int, request: Request, db: Session = Depends(get_db),
     why = envdelete.blockers(db, e)
     if why:
         raise HTTPException(status_code=409, detail="Can't delete it: " + "; ".join(why) + ".")
+    gone = e.name
     counts = envdelete.delete(db, e)
     db.commit()
+    envrepo.forget(db, gone, p.username)
     audit(db, p.username, "environment.delete", object_type="environment", object_id=env_id, detail=counts,
           source_ip=client_ip(request))
     return {"deleted": env_id, **counts}
@@ -553,6 +565,7 @@ def destroy(env_id: int, request: Request, db: Session = Depends(get_db),
     job = _queue(db, e, "environment.destroy", p)
     audit(db, p.username, "environment.destroy", object_type="environment", object_id=e.id, detail={"job": job.id},
           source_ip=client_ip(request))
+    envrepo.record(db, e, "destroy requested", p.username)
     return {"job_id": job.id}
 
 

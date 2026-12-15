@@ -595,7 +595,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("forgejo-secret", help="Forgejo's OIDC client secret and break-glass password in the secret store "
                                                 "(get prints the value; put reads it from stdin)")
     p.add_argument("action", choices=["get", "put"])
-    p.add_argument("name", choices=["oidc_secret", "admin_password"])
+    p.add_argument("name", choices=["oidc_secret", "admin_password", "api_token"])
     p.add_argument("--create", action="store_true", help="get: make the value first when there is none")
     p.set_defaults(func=cmd_forgejo_secret)
 
