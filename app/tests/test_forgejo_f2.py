@@ -78,7 +78,7 @@ def test_ctl_agent_and_installer_wiring():
     assert "\r" not in ctl and "\r" not in agent
     # the secrets never ride on a host command line: by name (-e) or on stdin
     assert "-e FJ_SECRET" in ctl and "forgejo-secret get oidc_secret --create" in ctl and "store_put admin_password" in ctl
-    assert '"$ACTION" = forgejo' in agent and "forgejo/ctl.sh" in agent and "oidc|reset-admin" in agent
+    assert '"$ACTION" = forgejo' in agent and "forgejo/ctl.sh" in agent and "oidc|reset-admin|mirror" in agent
     assert "ctl, \"admin-store\"" in steps and "ctl, \"oidc\"" in steps
     assert "SSO_ACCESS_GROUPS" in sso and "PolicyBinding" in sso
     cf = (ROOT / "container" / "compose.yaml").read_text(encoding="utf-8")
@@ -196,3 +196,12 @@ def test_post_update_derives_a_name_only_where_it_can(tmp_path):
     assert "already set up" in r.stdout and "up -d" not in calls                                          # nothing touched
     r, calls, env = _run_ctl(tmp_path / "e", ["post-update"], "LABAPE_HOSTNAME=labape.jlm.abq\n", services="labape-api")
     assert "isn't part of this stack" in r.stdout and "LABAPE_FORGEJO_HOSTNAME" not in env                # parked by the installer
+
+
+def test_mirror_is_queued_and_the_script_guards_its_input(client, agent):
+    _admin_session(client)
+    assert client.post("/api/admin/forgejo/mirror").json()["queued"] is True
+    assert agent[-1][:2] == ("forgejo", "mirror")
+    ctl = (ROOT / "container" / "forgejo" / "ctl.sh").read_text(encoding="utf-8")
+    assert "https?://[^@[:space:]]+" in ctl                     # no credentials in the address, https or http only
+    assert "-e FJ_TOKEN" in ctl and "drop_token" in ctl and 'mirror_interval\\":\\"8h0m0s' in ctl

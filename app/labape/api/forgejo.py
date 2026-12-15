@@ -48,3 +48,9 @@ def reset(request: Request, db: Session = Depends(get_db), p: Principal = Depend
 def apply_oidc(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_roles("admin"))):
     """Configure (or repair) Forgejo's sign-in through the stack's provider."""
     return _queue("oidc", "forgejo.oidc.apply", request, db, p)
+
+
+@router.post("/mirror")
+def mirror_repo(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_roles("admin"))):
+    """A private pull mirror of LABaPe's own repository in Forgejo (or a fetch now, when it exists)."""
+    return _queue("mirror", "forgejo.mirror", request, db, p)

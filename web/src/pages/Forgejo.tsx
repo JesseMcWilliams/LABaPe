@@ -76,6 +76,11 @@ export default function Forgejo() {
               title="Makes the client in the provider, Forgejo's authentication source and turns the password form off. Safe to run again.">
               Set up or repair sign-in
             </Button>
+            {" "}
+            <Button variant="outlined" disabled={!agentOk} onClick={() => void queue("/api/admin/forgejo/mirror", "Asked the update agent to mirror LABaPe's repository; the first copy can take a minute.")}
+              title="Makes the private organization labape and a pull mirror of this stack's LABaPe repository that Forgejo refreshes every 8 hours; run again to fetch now.">
+              Mirror the LABaPe repository
+            </Button>
           </div>
         </Stack>
       </Paper>

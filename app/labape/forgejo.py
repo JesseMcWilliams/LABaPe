@@ -21,7 +21,7 @@ from .security import get_secret, put_secret
 
 SECRETS = {"oidc_secret": "settings/forgejo_oidc_secret", "admin_password": "settings/forgejo_admin_password"}
 ADMIN_USER = "labape-breakglass"
-OPS = ("oidc", "reset-admin")                       # what the agent's `forgejo` action does (ctl.sh)
+OPS = ("oidc", "reset-admin", "mirror")                       # what the agent's `forgejo` action does (ctl.sh)
 ADMIN_GROUP = "forgejo-admins"
 USER_GROUP = "forgejo-users"
 
