@@ -4,7 +4,7 @@ Usage: files_ops.py upload CATEGORY NAME SIZE_KB        random bytes, in 1 MB tu
        files_ops.py download CATEGORY URL [NAME]        a files.download job, waited for
        files_ops.py list CATEGORY
        files_ops.py delete ID
-Signs in as labape-admin. Prints what the API reports (the stored path says where the file is).
+Installers get the target `any`. Signs in as labape-admin. Prints what the API reports (the stored path says where the file is).
 """
 import base64
 import os
@@ -20,7 +20,7 @@ TUS = {"Tus-Resumable": "1.0.0"}
 if cmd == "upload":
     cat, name, size = args[0], args[1], int(args[2]) * 1024
     data = os.urandom(size)
-    meta = ",".join(f"{k} {base64.b64encode(v.encode()).decode()}" for k, v in {"filename": name, "category": cat}.items())
+    meta = ",".join(f"{k} {base64.b64encode(v.encode()).decode()}" for k, v in {"filename": name, "category": cat, "targets": "any" if cat == "installers" else ""}.items() if v)
     r = c.post(f"{LABAPE}/api/files/tus", headers={**TUS, "Upload-Length": str(size), "Upload-Metadata": meta})
     if r.status_code != 201:
         raise SystemExit(f"create: {r.status_code} {r.text[:300]}")
@@ -37,7 +37,8 @@ if cmd == "upload":
     print(f"uploaded #{f['id']} {f['path']} {f['size']} bytes in {time.time() - t0:.1f}s; "
           f"sha256 matches: {f['sha256'] == hashlib.sha256(data).hexdigest()}")
 elif cmd == "download":
-    body = {"category": args[0], "url": args[1], "filename": args[2] if len(args) > 2 else ""}
+    body = {"category": args[0], "url": args[1], "filename": args[2] if len(args) > 2 else "",
+            "targets": ["any"] if args[0] == "installers" else []}
     r = c.post(f"{LABAPE}/api/files/download", json=body)
     if r.status_code != 200:
         raise SystemExit(f"{r.status_code} {r.text[:300]}")
