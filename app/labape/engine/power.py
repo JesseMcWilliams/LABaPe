@@ -15,6 +15,7 @@ the same way.
 """
 from __future__ import annotations
 
+import base64
 import json
 import subprocess
 import time
@@ -101,6 +102,35 @@ class Vms:
         r = self.run(self._u(name), "destroy", name)
         if r.returncode != 0 and "not running" not in (r.stderr or ""):
             raise PowerError(f"{name}: force off failed: {(r.stderr or r.stdout).strip()}")
+
+    def add_ssh_key(self, name: str, user: str, pub: str) -> None:
+        """Add a public key to a guest account's authorized_keys through the agent's own command (qemu-ga 5.2+). The
+        RHEL family's agent blocks guest-exec by default, but not this one. PowerError when it can't."""
+        r = self.run(self._u(name), "qemu-agent-command", name, json.dumps({"execute": "guest-ssh-add-authorized-keys", "arguments": {
+            "username": user, "keys": [pub], "reset": False}}), timeout=20)
+        if r.returncode != 0:
+            raise PowerError(f"{name}: the guest agent can't add the key: {(r.stderr or r.stdout).strip()[-200:]}")
+
+    def guest_exec(self, name: str, script: str, timeout: int = 30, sleep=time.sleep) -> tuple[int, str]:
+        """Run a shell script as root in the guest through its agent (no network, no SSH): (exit code, output).
+        PowerError when the agent can't be used."""
+        u = self._u(name)
+        r = self.run(u, "qemu-agent-command", name, json.dumps({"execute": "guest-exec", "arguments": {
+            "path": "/bin/sh", "arg": ["-c", script], "capture-output": True}}), timeout=20)
+        if r.returncode != 0:
+            raise PowerError(f"{name}: the guest agent can't run commands: {(r.stderr or r.stdout).strip()[:200]}")
+        pid = json.loads(r.stdout)["return"]["pid"]
+        for _ in range(max(1, timeout)):
+            s = self.run(u, "qemu-agent-command", name, json.dumps({"execute": "guest-exec-status", "arguments": {"pid": pid}}), timeout=20)
+            if s.returncode != 0:
+                raise PowerError(f"{name}: lost the guest agent: {(s.stderr or s.stdout).strip()[:200]}")
+            ret = json.loads(s.stdout)["return"]
+            if ret.get("exited"):
+                out = base64.b64decode(ret.get("out-data", "") or "").decode("utf-8", "replace")
+                err = base64.b64decode(ret.get("err-data", "") or "").decode("utf-8", "replace")
+                return int(ret.get("exitcode", 1)), (out + err).strip()
+            sleep(1)
+        raise PowerError(f"{name}: the command didn't finish in {timeout} s")
 
     def agent(self, name: str) -> bool | None:
         """True when the guest agent answers; False when it doesn't (yet); None when the VM has no agent channel."""
