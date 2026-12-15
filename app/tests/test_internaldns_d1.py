@@ -111,3 +111,45 @@ def test_the_wiring():
     agent = (ROOT / "deploy" / "update-agent" / "labape-update.sh").read_text(encoding="utf-8")
     assert '"$ACTION" = dns' in agent and "LABAPE_DNS_BIND" in agent and "--profile dns" in agent
     assert "internaldns.tick" in (ROOT / "app" / "labape" / "engine" / "runner.py").read_text(encoding="utf-8")
+
+
+def test_ad_domains_are_forwarded_to_their_domain_controllers(db_reset, stack, monkeypatch):
+    from labape import remote
+    from labape.engine import vmaccess
+    inv = {"all": {"hosts": {"dc1": {"ansible_host": "10.0.0.5"}, "dc2": {}, "app1": {"ansible_host": "10.0.0.9"}},
+                   "children": {"domain_controller": {"hosts": {"dc1": None, "dc2": None}}}}}
+    monkeypatch.setattr(vmaccess, "_inventory", lambda db, env: inv)
+    monkeypatch.setattr(remote, "domain_names", lambda db, env: ("CORP", "Corp.Lab.Test"))
+    dns._ad_cache = None
+    with session_factory()() as db:
+        _vm(db)                                     # lab9 (deployed) and old (destroyed); dc2's address comes from its allocation
+        db.add(IpAllocation(network_id=1, address="10.0.0.7", environment_id=db.query(Environment).filter_by(name="lab9").one().id, vm_name="dc2"))
+        db.commit()
+        zones = dns.ad_zones(db, fresh=True)
+        assert zones == [{"domain": "corp.lab.test", "servers": ["10.0.0.5", "10.0.0.7"], "environment": "lab9"}]
+        dns.save(db, {"enabled": True, "address": "10.0.0.2", "upstream": ["9.9.9.9"], "manual": [], "forward_ad": True})
+        dns.sync(db, fresh=True)
+        core = (dns.folder() / "Corefile").read_text()
+        assert core.index("corp.lab.test:5353") < core.index(".:5353 {") and "forward . 10.0.0.5 10.0.0.7" in core
+        assert core.split(".:5353 {")[0].count("hosts /dns/hosts") == 1        # the zone block carries the stack's records too
+        dns.save(db, {**dns.config(db), "forward_ad": False})
+        dns.sync(db, fresh=True)
+        assert "corp.lab.test" not in (dns.folder() / "Corefile").read_text()
+    dns._ad_cache = None
+
+
+def test_no_domain_controller_address_no_zone(db_reset, stack, monkeypatch):
+    from labape import remote
+    from labape.engine import vmaccess
+    monkeypatch.setattr(vmaccess, "_inventory", lambda db, env: {"all": {"hosts": {"dc1": {}}, "children": {"domain_controller": {"hosts": {"dc1": None}}}}})
+    monkeypatch.setattr(remote, "domain_names", lambda db, env: ("", "corp.lab.test"))
+    with session_factory()() as db:
+        _vm(db)
+        assert dns.ad_zones(db, fresh=True) == []
+    dns._ad_cache = None
+
+
+def test_the_api_reports_the_forwarding(client, stack):
+    _admin_session(client)
+    r = client.put("/api/admin/dns/settings", json={"address": "10.0.0.2", "upstream": [], "forward_ad": False}).json()
+    assert r["forward_ad"] is False and r["ad_zones"] == []

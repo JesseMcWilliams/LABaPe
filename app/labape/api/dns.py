@@ -17,6 +17,7 @@ router = APIRouter(prefix="/api/admin/dns", tags=["dns"])
 class SettingsIn(BaseModel):
     address: str = Field(default="", max_length=45)
     upstream: list[str] = Field(default_factory=list, max_length=4)
+    forward_ad: bool = True
 
 
 class ManualIn(BaseModel):
@@ -29,7 +30,7 @@ def _view(db: Session) -> dict:
     c = dns.config(db)
     agent = update.agent_installed()
     return {"enabled": c["enabled"], "address": c["address"], "upstream": c["upstream"], "manual": c["manual"],
-            "records": dns.records(db), "domain": dns.domain(), "state": dns.state(), "agent": agent,
+            "forward_ad": c["forward_ad"], "ad_zones": dns.ad_zones(db) if c["forward_ad"] else [], "records": dns.records(db), "domain": dns.domain(), "state": dns.state(), "agent": agent,
             "busy": update.busy() if agent else False}
 
 
@@ -49,8 +50,8 @@ def put_settings(body: SettingsIn, request: Request, db: Session = Depends(get_d
     except dns.DnsError as exc:
         raise _bad(exc) from exc
     c = dns.config(db)
-    dns.save(db, {**c, "address": addr, "upstream": ups})
-    dns.sync(db)
+    dns.save(db, {**c, "address": addr, "upstream": ups, "forward_ad": body.forward_ad})
+    dns.sync(db, fresh=True)
     audit(db, p.username, "dns.settings", object_type="dns", object_id="settings", detail={"address": addr, "upstream": ups},
           source_ip=client_ip(request))
     return _view(db)

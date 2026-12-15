@@ -11,6 +11,7 @@ import ipaddress
 import json
 import os
 import re
+import time
 from urllib.parse import urlsplit
 
 from sqlalchemy import select
@@ -44,7 +45,7 @@ def config(db: Session) -> dict:
     row = db.get(Setting, KEY)
     c = dict(row.value or {}) if row else {}
     return {"enabled": bool(c.get("enabled", False)), "address": c.get("address", ""), "upstream": list(c.get("upstream", [])),
-            "manual": list(c.get("manual", []))}
+            "manual": list(c.get("manual", [])), "forward_ad": bool(c.get("forward_ad", True))}
 
 
 def save(db: Session, c: dict) -> None:
@@ -92,6 +93,43 @@ def domain() -> str:
     return "lab"
 
 
+_ad_cache: tuple[float, list[dict]] | None = None
+
+
+def ad_zones(db: Session, fresh: bool = False) -> list[dict]:
+    """The Active Directory domains of non-destroyed environments with a domain controller whose address is known:
+    [{domain, servers, environment}]. Two environments with the same domain name: the older one is used (a lab that
+    reuses a name is still one zone). Read from each environment's inventory in the secret store, so kept for five minutes."""
+    global _ad_cache
+    if not fresh and _ad_cache and time.monotonic() - _ad_cache[0] < 300:
+        return _ad_cache[1]
+    from .engine.vmaccess import _group, _hosts, _inventory
+    from .remote import domain_names
+    zones: dict[str, dict] = {}
+    for env in db.scalars(select(Environment).where(Environment.status != "destroyed").order_by(Environment.id)):
+        try:
+            inv = _inventory(db, env)
+            domain = domain_names(db, env)[1].strip().lower().rstrip(".")
+        except Exception:  # noqa: BLE001 — a store hiccup leaves this environment out until the next read
+            continue
+        if not domain or not NAME_RE.match(domain) or domain in zones:
+            continue
+        hosts = _hosts(inv)
+        alloc = {a.vm_name: a.address for a in db.scalars(select(IpAllocation).where(IpAllocation.environment_id == env.id))}
+        servers = []
+        for name in sorted(_group(inv, "domain_controller")):
+            addr = str((hosts.get(name) or {}).get("ansible_host") or alloc.get(name) or "")
+            try:
+                servers.append(_ip(addr, name))
+            except DnsError:
+                pass
+        if servers:
+            zones[domain] = {"domain": domain, "servers": servers, "environment": env.name}
+    out = list(zones.values())
+    _ad_cache = (time.monotonic(), out)
+    return out
+
+
 def records(db: Session) -> list[dict]:
     """Every name the resolver answers: {name, address, source, note}; a name appears once (the first source wins)."""
     c = config(db)
@@ -124,10 +162,15 @@ def hosts_text(recs: list[dict]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def corefile_text(c: dict) -> str:
+def corefile_text(c: dict, zones: list[dict] | None = None) -> str:
+    """The Corefile: a block per AD domain (the stack's own records first, then its domain controllers), then the rest."""
     upstream = " ".join(c["upstream"]) if c["upstream"] else "/etc/resolv.conf"
-    return (".:5353 {\n    hosts /dns/hosts {\n        fallthrough\n    }\n"
-            f"    forward . {upstream}\n    cache 30\n    reload\n    errors\n}}\n")
+    out = ""
+    for z in zones or []:
+        out += (f"{z['domain']}:5353 {{\n    hosts /dns/hosts {{\n        fallthrough\n    }}\n"
+                f"    forward . {' '.join(z['servers'])}\n    cache 30\n    errors\n}}\n")
+    return out + (".:5353 {\n    hosts /dns/hosts {\n        fallthrough\n    }\n"
+                  f"    forward . {upstream}\n    cache 30\n    reload\n    errors\n}}\n")
 
 
 def folder():
@@ -148,13 +191,13 @@ def _write(name: str, text: str) -> bool:
     return True
 
 
-def sync(db: Session) -> bool:
+def sync(db: Session, fresh: bool = False) -> bool:
     """Write the hosts file and the Corefile when they changed; True if anything was written. Only when enabled."""
     c = config(db)
     if not c["enabled"] or not c["address"]:
         return False
     a = _write("hosts", hosts_text(records(db)))
-    b = _write("Corefile", corefile_text(c))
+    b = _write("Corefile", corefile_text(c, ad_zones(db, fresh) if c["forward_ad"] else []))
     return a or b
 
 
