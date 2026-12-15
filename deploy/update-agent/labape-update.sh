@@ -19,6 +19,8 @@
 #   store check: restart that container, unseal OpenBao again when a store was restarted, then health checks.
 # ca_lifetime: the ACME provisioner's default and longest certificate lifetime (hours, from the request): `step ca
 #   provisioner update acme` in the CA container, then restart it and check health.
+# forgejo <oidc|reset-admin>: Forgejo's sign-in through the stack's provider, or a new break-glass password
+#   (container/forgejo/ctl.sh).
 # authentik_sso: sign-on between linked stacks (design §47.2): tools/authentik-test/sso.sh.
 # stores_setup: stores/stores.sh setup (secret health, S1: new store logins for LABaPe).
 # openbao_people: stores/stores.sh people-policies <envs>: each environment's OpenBao policy and
@@ -351,6 +353,20 @@ if [ "$ACTION" = ca_lifetime ]; then
     status succeeded done "ACME certificates now last ${dflt}h by default (at most ${max}h); the CA is back and the health checks pass"
   else
     status failed health "the lifetime is set, but the health checks did not pass after restarting the CA; see agent.log"
+  fi
+  finish
+  exit 0
+fi
+
+if [ "$ACTION" = forgejo ]; then
+  # Forgejo's host-side jobs (Admin -> Forgejo; design §86): container/forgejo/ctl.sh oidc | reset-admin. Its output is
+  # captured: only the last line (a message, never a secret) reaches the log and the status.
+  case "$TARGET" in oidc|reset-admin) ;; *) status failed checking "unknown Forgejo operation $TARGET"; finish; exit 0 ;; esac
+  status running applying "Forgejo: $TARGET"
+  if out="$(bash "$C/forgejo/ctl.sh" "$TARGET" 2>&1)"; then
+    status succeeded done "${out##*$'\n'}"
+  else
+    status failed applying "Forgejo $TARGET failed: ${out##*$'\n'}"
   fi
   finish
   exit 0

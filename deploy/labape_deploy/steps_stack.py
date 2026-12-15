@@ -173,7 +173,13 @@ def stack_forgejo(c: Ctx):
     res = c.r.run(c.compose + ["exec", "-T", "labape-forgejo", "sh", "/labape/bootstrap.sh"], cwd=cdir, check=False, capture=True)
     if res.returncode != 0:
         raise StepError("couldn't create Forgejo's break-glass administrator: " + (res.stderr or res.stdout or "").strip()[-400:])
-    return DONE, f"https://{c.a.need('ForgejoHostname')}/ answers; break-glass administrator in place (git over SSH on port {c.a.need('ForgejoSshPort')})"
+    ctl = str(cdir / "forgejo" / "ctl.sh")
+    c.r.run(["bash", ctl, "admin-store"], as_user=True, cwd=cdir)
+    res = c.r.run(["bash", ctl, "oidc"], as_user=True, cwd=cdir, check=False, capture=True)
+    note = (res.stdout or "").strip().splitlines()[-1:] if res.returncode == 0 else [
+        "sign-in not configured yet (" + ((res.stderr or res.stdout or "").strip().splitlines() or ["?"])[-1] + "); Admin -> Forgejo can retry"]
+    return DONE, (f"https://{c.a.need('ForgejoHostname')}/ answers; break-glass administrator in place, its password in the secret store; "
+                  f"git over SSH on port {c.a.need('ForgejoSshPort')}; {note[0] if note else ''}")
 
 
 def ask_authentik_admin_password(a) -> None:

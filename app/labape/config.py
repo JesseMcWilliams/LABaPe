@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     # The other names the stack answers to (comma-separated, container/.env LABAPE_ALT_NAMES): a sign-in
     # that starts at one of them comes back to it (design §58).
     alt_names: str = ""
+    # Forgejo (design §85): the name it answers to and its git-over-SSH port; empty name = not installed.
+    forgejo_hostname: str = ""
+    forgejo_ssh_port: int = 2222
     database_url: str = "postgresql+psycopg://labape:labape@postgres/labape"
     secret_key: str = Field(default="", description="Signs session cookies and encrypts stored secrets")
     session_hours: int = 12

@@ -1,0 +1,50 @@
+"""Admin -> Forgejo (design §86): status, the break-glass administrator's password, and the host-side jobs."""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy.orm import Session
+
+from .. import forgejo
+from ..db import get_db
+from ..errors import FieldError
+from ..security import Principal, audit, client_ip, require_roles
+
+router = APIRouter(prefix="/api/admin/forgejo", tags=["forgejo"])
+
+
+@router.get("")
+def forgejo_status(db: Session = Depends(get_db), _: Principal = Depends(require_roles("admin"))):
+    return forgejo.status(db)
+
+
+@router.post("/break-glass/reveal")
+def reveal(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_roles("admin"))):
+    """The break-glass administrator's password, shown to an admin who asks (audited; every reveal is a row)."""
+    value = forgejo.get(db, "admin_password")
+    audit(db, p.username, "forgejo.breakglass.reveal", object_type="forgejo", object_id=forgejo.ADMIN_USER,
+          outcome="ok" if value else "missing", source_ip=client_ip(request))
+    if not value:
+        raise FieldError("password", "The platform store holds no break-glass password: reset it.", status_code=404)
+    return {"username": forgejo.ADMIN_USER, "password": value}
+
+
+def _queue(op: str, audit_action: str, request: Request, db: Session, p: Principal) -> dict:
+    try:
+        req = forgejo.queue(op, p.username)
+    except forgejo.ForgejoError as exc:
+        raise FieldError("agent", str(exc), status_code=409) from exc
+    audit(db, p.username, audit_action, object_type="forgejo", object_id=op, detail={"request": req["id"]},
+          source_ip=client_ip(request))
+    return {"queued": True, "request": req["id"]}
+
+
+@router.post("/break-glass/reset")
+def reset(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_roles("admin"))):
+    """A new break-glass password (the update agent sets it in Forgejo and the platform store)."""
+    return _queue("reset-admin", "forgejo.breakglass.reset", request, db, p)
+
+
+@router.post("/oidc/apply")
+def apply_oidc(request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_roles("admin"))):
+    """Configure (or repair) Forgejo's sign-in through the stack's provider."""
+    return _queue("oidc", "forgejo.oidc.apply", request, db, p)

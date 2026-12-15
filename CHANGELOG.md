@@ -7,6 +7,7 @@ Versions follow `vMAJOR.MINOR.PATCH`; the image is stamped with
 
 ## [Unreleased]
 
+- **Forgejo sign-in (batch F2, design §86).** People sign in to Forgejo through the stack's provider (Authentik): the installer's `Stack.Forgejo` step (or `container/forgejo/ctl.sh oidc`, or the update agent's new `forgejo` action) makes the client, limits it to the groups `forgejo-admins` and `forgejo-users` and turns the password form off. The break-glass administrator's password and the client secret are kept in the platform store; Admin API to reveal (audited) and reset the password. `labape forgejo-secret get|put`.
 - **Forgejo in the stack (batch F1, plan `Planning_Forgejo.md`, design §85).** Git hosting as a compose service (`labape-forgejo`, Forgejo 15 LTS, rootless, run as the service user) with its database in the stack's PostgreSQL, its own name (`git.<domain>` by default; installer answers `InstallForgejo`, `ForgejoHostname`, `ForgejoSshPort`), the platform CA's certificate (the name joins the web certificate), git over SSH on port 2222, and a break-glass administrator. Sign-in through the stack's provider follows in F2.
 - Self-tests: the scheduled `smartd` line no longer has Debian's `-n standby`, so a sleeping drive is woken for its test instead of skipping it (idle drives on OZ never ran one). The install step rewrites the line on the next run.
 

@@ -4,6 +4,14 @@
 # /conf/admin_password; sign-in goes through the stack's provider for everyone else.
 set -eu
 NAME=labape-breakglass
+# `bootstrap.sh reset`: a new password for the existing administrator, printed on standard output and nowhere else.
+if [ "${1:-}" = reset ]; then
+  pw="$(tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 24)"
+  forgejo admin user change-password --username "$NAME" --password "$pw" --must-change-password=false >/dev/null 2>&1 \
+    || { echo "forgejo: change-password failed" >&2; exit 1; }
+  printf '%s\n' "$pw"
+  exit 0
+fi
 if forgejo admin user list --admin 2>/dev/null | awk 'NR > 1 { print $2 }' | grep -qx "$NAME"; then
   echo "forgejo: $NAME exists"; exit 0
 fi
