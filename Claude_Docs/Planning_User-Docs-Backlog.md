@@ -11,3 +11,4 @@ User-visible changes not yet covered in `User_Docs/`. One line each; remove a li
 - Forgejo mirror (design §89): Admin -> Forgejo -> Mirror the LABaPe repository, what it makes, how to fetch now, why a private source needs another route.
 - Environment source (design §90): Admin -> Forgejo -> Set up the environments repository; the Source section on an environment, what is committed and when, cloning the repository.
 - Forgejo documents and CI runner (design §91): the mirror's links on Admin -> Forgejo, Set up a CI runner, writing a workflow (`.forgejo/workflows/`, `runs-on: host`), what the runner can't do.
+- Internal DNS (design §92): Admin -> DNS, starting the resolver, what it answers and how VMs are named, pointing DHCP, the router or an AD DNS forwarder at it, manual records.

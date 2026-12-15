@@ -27,6 +27,7 @@ export const ADMIN_PAGES = [
   { path: "settings", label: "Settings", icon: <SettingsIcon />, help: "Branding, files, backups, history, syslog, email, directory, stores" },
   { path: "mail", label: "Mail", icon: <MailOutlineIcon />, help: "The stack's mail server (Mailpit): what it caught, and forwarding to real inboxes" },
   { path: "forgejo", label: "Forgejo", icon: <CallSplitIcon />, help: "Git hosting in the stack: its address, sign-in through the stack's provider, the break-glass account" },
+  { path: "dns", label: "DNS", icon: <AltRouteIcon />, help: "The stack's own resolver: the names it answers, where it listens, manual records" },
   { path: "webproxy", label: "Web proxy", icon: <AltRouteIcon />, help: "What Caddy serves in front of the stack, and extra sites behind its certificate" },
   { path: "notifications", label: "Notifications", icon: <NotificationsActiveIcon />, help: "Where alerts go: email, webhooks, ntfy, syslog; rules, quiet hours and reminders" },
   { path: "selftests", label: "Self-tests", icon: <MonitorHeartIcon />, help: "SMART self-test schedule of every host: when they run, the next run, each drive's last result" },

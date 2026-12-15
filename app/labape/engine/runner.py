@@ -707,6 +707,9 @@ def serve(slots: int | None = None) -> None:
             with session_factory()() as db:
                 syslogstack.tick(db)               # the stack collector's schema, certificates, settings (§29.1)
             with session_factory()() as db:
+                from .. import internaldns
+                internaldns.tick(db)               # the internal DNS's hosts file follows the environments (§92)
+            with session_factory()() as db:
                 filedist.ensure_primary(db)        # always one primary file host (§29.4)
             stackmon.tick(session_factory())       # stack hosts, peer stacks, alerts (§30)
             with session_factory()() as db:
