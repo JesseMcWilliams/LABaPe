@@ -39,6 +39,8 @@ x-labape: &labape
   environment:
     LABAPE_PUBLIC_URL: https://${LABAPE_HOSTNAME:?set LABAPE_HOSTNAME in container/.env}
     LABAPE_ALT_NAMES: ${LABAPE_ALT_NAMES:-}
+    LABAPE_FORGEJO_HOSTNAME: ${LABAPE_FORGEJO_HOSTNAME:-}
+    LABAPE_FORGEJO_SSH_PORT: ${LABAPE_FORGEJO_SSH_PORT:-2222}
     LABAPE_DATABASE_URL_FILE: /run/secrets/database_url
     LABAPE_TOFU_PG_CONN_FILE: /run/secrets/tofu_pg_conn
     LABAPE_SECRET_KEY_FILE: /run/secrets/secret_key
@@ -187,7 +189,16 @@ services:
       FORGEJO__database__PASSWD__FILE: /conf/db_password
       FORGEJO__database__SSL_MODE: disable
       FORGEJO__security__INSTALL_LOCK: "true"
-      FORGEJO__service__DISABLE_REGISTRATION: "true"
+      # People sign in through the stack's provider (ctl.sh oidc): accounts are made on first sign-in, never by a form.
+      # The password form is on until the provider is configured, then ctl.sh turns it off (.env).
+      FORGEJO__service__DISABLE_REGISTRATION: "false"
+      FORGEJO__service__ALLOW_ONLY_EXTERNAL_REGISTRATION: "true"
+      FORGEJO__service__ENABLE_PASSWORD_SIGNIN_FORM: ${LABAPE_FORGEJO_PASSWORD_SIGNIN:-true}
+      FORGEJO__oauth2_client__ENABLE_AUTO_REGISTRATION: "true"
+      FORGEJO__oauth2_client__USERNAME: preferred_username
+      FORGEJO__oauth2_client__ACCOUNT_LINKING: disabled
+      FORGEJO__oauth2_client__UPDATE_AVATAR: "true"
+      SSL_CERT_FILE: /labape-ca/certs/root_ca.crt         # the provider's certificate is from the platform CA (system roots stay)
       FORGEJO__service__REQUIRE_SIGNIN_VIEW: "true"
       FORGEJO__openid__ENABLE_OPENID_SIGNIN: "false"
       FORGEJO__log__MODE: console
@@ -198,6 +209,7 @@ services:
       - labape-forgejo-conf:/conf
       - labape-forgejo:/var/lib/gitea
       - labape-forgejo-config:/etc/gitea
+      - labape-ca:/labape-ca:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/api/healthz"]
       interval: 15s

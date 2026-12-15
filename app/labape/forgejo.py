@@ -1,0 +1,78 @@
+"""Forgejo in the stack (design §85, §86): its two secrets in the platform store and the update agent's requests.
+
+Forgejo itself is a compose service. What it needs from LABaPe is small: the OIDC client secret it signs people in
+with and the break-glass administrator's password, both kept in the platform store (OpenBao by default) under
+`settings/forgejo_*`; and two jobs only the host can do (the agent runs `container/forgejo/ctl.sh`): configure
+sign-in through the stack's provider, and reset the break-glass password.
+"""
+from __future__ import annotations
+
+import secrets as _secrets
+import string
+
+from sqlalchemy.orm import Session
+
+from . import update
+from .config import get_settings
+from .security import get_secret, put_secret
+
+SECRETS = {"oidc_secret": "settings/forgejo_oidc_secret", "admin_password": "settings/forgejo_admin_password"}
+ADMIN_USER = "labape-breakglass"
+OPS = ("oidc", "reset-admin")                       # what the agent's `forgejo` action does (ctl.sh)
+ADMIN_GROUP = "forgejo-admins"
+USER_GROUP = "forgejo-users"
+
+
+class ForgejoError(RuntimeError):
+    pass
+
+
+def _path(name: str) -> str:
+    if name not in SECRETS:
+        raise ForgejoError(f"unknown Forgejo secret {name!r} (one of {', '.join(SECRETS)})")
+    return SECRETS[name]
+
+
+def get(db: Session, name: str) -> str | None:
+    return get_secret(db, _path(name))
+
+
+def put(db: Session, name: str, value: str) -> None:
+    put_secret(db, _path(name), value)
+
+
+def get_or_create(db: Session, name: str) -> str:
+    """The stored value, or a new random one stored first (the OIDC client secret is made once)."""
+    value = get(db, name)
+    if value:
+        return value
+    value = "".join(_secrets.choice(string.ascii_letters + string.digits) for _ in range(48))
+    put(db, name, value)
+    return value
+
+
+def hostname() -> str:
+    return get_settings().forgejo_hostname.strip().lower()
+
+
+def status(db: Session) -> dict:
+    """What the Admin page shows: where Forgejo is, and which of its secrets the platform store holds."""
+    host = hostname()
+    ssh_port = get_settings().forgejo_ssh_port
+    return {"installed": bool(host), "hostname": host, "url": f"https://{host}/" if host else "",
+            "ssh_port": ssh_port, "clone_ssh": f"ssh://git@{host}:{ssh_port}/" if host else "",
+            "admin_user": ADMIN_USER, "admin_groups": [ADMIN_GROUP, USER_GROUP],
+            "oidc_secret_stored": bool(get(db, "oidc_secret")), "admin_password_stored": bool(get(db, "admin_password")),
+            "agent": update.agent_installed(), "busy": update.busy() if update.agent_installed() else False}
+
+
+def queue(op: str, actor: str) -> dict:
+    """Ask the update agent to run ctl.sh <op> on the host. Raises ForgejoError when it can't."""
+    if op not in OPS:
+        raise ForgejoError(f"unknown operation {op!r}")
+    if not update.agent_installed():
+        raise ForgejoError("the update agent isn't installed on this host: run `bash container/forgejo/ctl.sh "
+                           f"{op}` in the stack's checkout as the service user")
+    if update.busy():
+        raise ForgejoError("the update agent is busy with something else; try again when it has finished")
+    return update.write_request("forgejo", op, actor)

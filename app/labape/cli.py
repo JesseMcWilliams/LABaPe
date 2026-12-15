@@ -372,6 +372,37 @@ def cmd_engine_secrets(args) -> int:
     return 0
 
 
+
+def cmd_forgejo_secret(args) -> int:
+    """Forgejo's secrets in the platform store (design §86), for container/forgejo/ctl.sh: `get NAME` prints the value
+    (`--create` makes it first when there is none), `put NAME` stores what stdin carries. Nothing but the value is
+    printed, and it never goes on a command line."""
+    from . import forgejo
+    from .db import init_db, session_factory
+    from .security import audit
+
+    init_db()
+    with session_factory()() as db:
+        try:
+            if args.action == "put":
+                value = sys.stdin.read().strip()
+                if len(value) < 8:
+                    print("labape: give the value on stdin (at least 8 characters)", file=sys.stderr)
+                    return 1
+                forgejo.put(db, args.name, value)
+                audit(db, _who(), "forgejo.secret.put", detail={"name": args.name})
+                print(f"labape: Forgejo's {args.name} is in the secret store")
+                return 0
+            value = forgejo.get_or_create(db, args.name) if args.create else forgejo.get(db, args.name)
+        except Exception as exc:  # noqa: BLE001 - a store that doesn't answer, an unknown name
+            print(f"labape: {exc}", file=sys.stderr)
+            return 1
+    if not value:
+        return 3
+    print(value)
+    return 0
+
+
 def cmd_authentik_admin_import(args) -> int:
     """Store the Authentik administrator's password (read from stdin) in the secret store (design §54).
     --keep-existing never replaces a stored password (it may have been rotated since): 0 when the same one is
@@ -560,6 +591,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--keep-existing", action="store_true",
                    help="never replace a stored password (exit 0 if it's the same, 3 if it differs)")
     p.set_defaults(func=cmd_authentik_admin_import)
+
+    p = sub.add_parser("forgejo-secret", help="Forgejo's OIDC client secret and break-glass password in the secret store "
+                                                "(get prints the value; put reads it from stdin)")
+    p.add_argument("action", choices=["get", "put"])
+    p.add_argument("name", choices=["oidc_secret", "admin_password"])
+    p.add_argument("--create", action="store_true", help="get: make the value first when there is none")
+    p.set_defaults(func=cmd_forgejo_secret)
 
     p = sub.add_parser("vm-identity", help="the SSH host keys and WinRM certificates VMs are known by "
                        "(list, or forget one after rebuilding a VM outside LABaPe)")
