@@ -7,6 +7,7 @@ Versions follow `vMAJOR.MINOR.PATCH`; the image is stamped with
 
 ## [Unreleased]
 
+- **A removed environment account's rotation policy is dropped** instead of failing forever.
 - **A Linux VM that lost LABaPe's SSH key is repaired automatically** during account rotation: the key is put back through the guest agent (no SSH, no password) and the rotation retried once; if the agent can't, the error says why.
 - **Rotations held back show as "waiting"** on the Secrets pages and the environment's password panel; environments wrongly marked failed by the old rule are put back to deployed; a failed account rotation says why.
 - **Rotation is gentler and clearer.** Retries back off (1, 2, 4, 8, 16 hours, then daily) instead of hammering every hour; a rotation or check waits while the environment's VMs are off (it says so) instead of failing with a password message; a refusal is checked twice a minute apart before it counts (a VM still starting refuses too); deleted accounts are no longer rotated; a failed environment's VMs can be started again.

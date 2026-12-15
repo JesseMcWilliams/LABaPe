@@ -522,6 +522,11 @@ def ensure_env_policies(db: Session) -> None:
     from .vmaccess import _inventory, env_targets, remote_env
     have = set(db.scalars(select(SecretPolicy.name).where(SecretPolicy.name.startswith("env."))))
     from ..env_accounts import accounts
+    for pol in db.scalars(select(SecretPolicy).where(SecretPolicy.kind == "env_account")):
+        env = db.get(Environment, (pol.params or {}).get("environment_id"))
+        if env is not None and (pol.params or {}).get("account") not in {a["name"] for a in accounts(env)}:
+            db.delete(pol)                         # the account was removed: its policy only fails, forever
+            have.discard(pol.name)
     for env in db.scalars(select(Environment).where(Environment.status == "deployed")):
         for a in accounts(env):                    # its own accounts (design §42)
             name = f"env.{env.id}.account.{a['name']}"

@@ -118,3 +118,16 @@ def test_the_api(client):
     assert bad.status_code == 422
     ok = client.put(f"/api/environments/{eid}/accounts", json={"accounts": [{"name": "jdoe", "kind": "domain"}]})
     assert ok.status_code == 200 and ok.json()["accounts"][0]["name"] == "jdoe"
+
+
+def test_a_removed_accounts_policy_is_dropped(client):
+    _admin_session(client)
+    _host(client)
+    with session_factory()() as db:
+        e = _env(db)
+        EA.set_accounts(db, e, [{"name": "tester", "kind": "local", "hosts": ["linux_server"]}])
+        rotation.ensure_env_policies(db)
+        assert db.query(SecretPolicy).filter_by(name=f"env.{e.id}.account.tester").count() == 1
+        EA.set_accounts(db, e, [])
+        rotation.ensure_env_policies(db)
+        assert db.query(SecretPolicy).filter_by(name=f"env.{e.id}.account.tester").count() == 0
