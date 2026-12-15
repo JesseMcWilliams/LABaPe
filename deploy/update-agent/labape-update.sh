@@ -426,6 +426,12 @@ json.dump({"ref": ref, "version": ver, "db_revision": rev, "backup": backup, "im
            "kept_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}, open(path, "w"), indent=2)
 PY
 
+# Forgejo's database too, best effort: a copy beside the update's other files for a manual restore (a patch update
+# of Forgejo's LTS line doesn't change its schema; a rollback of the stack restores only LABaPe's own database).
+if (cd "$C" && "${COMPOSE[@]}" exec -T postgres psql -U labape -d labape -Atc "select 1 from pg_database where datname = 'forgejo'" 2>/dev/null) | grep -q 1; then
+  (cd "$C" && "${COMPOSE[@]}" exec -T postgres pg_dump -U labape -Fc forgejo) > "$U/forgejo-pre-update.dump.tmp" 2>/dev/null     && mv "$U/forgejo-pre-update.dump.tmp" "$U/forgejo-pre-update.dump" || { rm -f "$U/forgejo-pre-update.dump.tmp"; echo "labape-update: no copy of Forgejo's database (continuing)"; }
+fi
+
 status running building "building $TARGET"
 git -C "$REPO" checkout -q --detach "$TARGET" || { rollback "checking out $TARGET failed" rolled_back; exit 1; }
 export LABAPE_VERSION="$(git -C "$REPO" describe --tags --always)"
@@ -435,6 +441,8 @@ up || { rollback "starting $TARGET failed" rolled_back; exit 1; }
 status running health "health checks for ${HEALTH_SECONDS}s"
 if wait_healthy "$HEALTH_SECONDS"; then
   labape maintenance off --source update >/dev/null 2>&1 || true
+  # Forgejo on a stack that doesn't have it yet (design §85): never fails the update.
+  [ ! -f "$C/forgejo/ctl.sh" ] || bash "$C/forgejo/ctl.sh" post-update >>"$LOG" 2>&1 || echo "labape-update: Forgejo's post-update step failed (see above); the update itself succeeded"
   status succeeded done "updated from $FROM_VER to $TARGET; $FROM_VER stays on standby for a rollback"
   finish
 else

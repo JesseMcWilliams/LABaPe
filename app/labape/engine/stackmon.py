@@ -265,7 +265,7 @@ def evaluate(db: Session, now: dt.datetime | None = None) -> dict[str, tuple[int
         data = (st.data if st else {}) or {}
         for c in data.get("containers") or []:
             name = c["name"]
-            if c.get("state") not in ("running", "created") and not name.endswith("-init"):
+            if c.get("state") not in ("running", "created") and not re.search(r"-init(-\d+)?$", name):      # a one-shot that finished
                 add(h, "error", f"container {name} is {c.get('state') or 'gone'}", "container")
             elif c.get("health") == "unhealthy":
                 add(h, "warning", f"container {name} is unhealthy", "container")

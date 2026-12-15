@@ -27,6 +27,7 @@ import FileDetail from "./pages/FileDetail";
 import TemplateDetail from "./pages/TemplateDetail";
 import Secrets from "./pages/Secrets";
 import Mail from "./pages/Mail";
+import Forgejo from "./pages/Forgejo";
 import Notifications from "./pages/Notifications";
 import SelfTests from "./pages/SelfTests";
 import SecretDetail from "./pages/SecretDetail";
@@ -199,6 +200,7 @@ export default function App() {
             <Route path="networks/:id" element={<NetworkDetail />} />
             <Route path="settings" element={<Settings />} />
             <Route path="mail" element={<Mail />} />
+            <Route path="forgejo" element={<Forgejo />} />
             <Route path="notifications" element={<Notifications />} />
             <Route path="selftests" element={<SelfTests />} />
             <Route path="secrets" element={<Secrets />} />

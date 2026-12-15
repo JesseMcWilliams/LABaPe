@@ -95,6 +95,10 @@ dc exec -T postgres pg_dump -U labape -Fc labape > "$W/db/labape.dump"
 if dc exec -T postgres psql -U labape -d labape -Atc "select 1 from pg_database where datname = 'stepca'" 2>/dev/null | grep -q 1; then
   dc exec -T postgres pg_dump -U labape -Fc stepca > "$W/db/stepca.dump"
 fi
+# Forgejo's database (its repositories are in the volumes below).
+if dc exec -T postgres psql -U labape -d labape -Atc "select 1 from pg_database where datname = 'forgejo'" 2>/dev/null | grep -q 1; then
+  dc exec -T postgres pg_dump -U labape -Fc forgejo > "$W/db/forgejo.dump"
+fi
 if [ $SYSLOG = 1 ] && running labape-syslog-db; then
   dc exec -T labape-syslog-db pg_dump -h /var/run/postgresql -U postgres -Fc syslog > "$W/db/syslog.dump"
 fi
@@ -109,7 +113,7 @@ fi
 
 # --- volumes --------------------------------------------------------------------
 say "copying the volumes"
-VOLS=(labape-ca labape-openbao labape-data labape-syslog-tls caddy-data)
+VOLS=(labape-ca labape-openbao labape-data labape-syslog-tls caddy-data labape-forgejo labape-forgejo-config labape-forgejo-conf)
 [ $RECORDINGS = 1 ] && VOLS+=(labape-recordings)
 for v in "${VOLS[@]}"; do
   $RT volume inspect "${PROJECT}_$v" >/dev/null 2>&1 || continue

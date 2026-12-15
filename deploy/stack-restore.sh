@@ -218,6 +218,15 @@ role_password dc postgres labape "$PGPW" -U labape
 if [ -f "$W/db/stepca.dump" ]; then
   load dc postgres postgres stepca labape "$W/db/stepca.dump" -U labape
 fi
+if [ -f "$W/db/forgejo.dump" ]; then
+  # The role comes first (the dump's owner), with the password the restored configuration volume holds; the
+  # labape-forgejo-init service keeps role and file in step from then on.
+  fpw="$($RT run --rm --network none --user 0:0 -v "${PROJECT}_labape-forgejo-conf:/v:ro" "$IMAGE" cat /v/db_password 2>/dev/null | tr -d '\n' || true)"
+  [ -n "$fpw" ] || die "the backup has Forgejo's database but its configuration volume holds no db_password"
+  printf "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'forgejo') THEN CREATE ROLE forgejo LOGIN; END IF; END \$\$;\nALTER ROLE forgejo WITH LOGIN PASSWORD '%s';\n" "${fpw//\'/\'\'}" \
+    | dc exec -T postgres psql -U labape -d postgres -v ON_ERROR_STOP=1 -q >/dev/null
+  load dc postgres postgres forgejo forgejo "$W/db/forgejo.dump" -U labape
+fi
 if [ -f "$W/db/syslog.dump" ] && dc config --services 2>/dev/null | grep -qx labape-syslog-db; then
   dc up -d labape-syslog-db >/dev/null
   wait_pg dc labape-syslog-db -h /var/run/postgresql -U postgres
