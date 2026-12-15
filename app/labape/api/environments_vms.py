@@ -40,8 +40,10 @@ def _rotation_policies(db: Session, e: Environment) -> list:
 
 
 def _rotation_out(pol) -> dict:
-    return {f: getattr(pol, f) for f in ("id", "kind", "label", "enabled", "interval_hours", "status",
-                                         "last_rotated_at", "next_due_at", "last_error", "notes")}
+    from ..engine import rotation
+    return {**{f: getattr(pol, f) for f in ("id", "kind", "label", "enabled", "interval_hours", "status",
+                                            "last_rotated_at", "next_due_at", "last_error", "notes")},
+            "status": rotation.shown_status(pol)}
 
 
 def _owner_env(db: Session, env_id: int, p: Principal) -> Environment:

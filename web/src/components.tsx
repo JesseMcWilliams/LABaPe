@@ -8,6 +8,7 @@ const colors: Record<string, "default" | "primary" | "success" | "error" | "warn
   succeeded: "success",
   deployed: "success",
   failed: "error",
+  waiting: "warning",
   cancelled: "default",
   destroyed: "default",
   new: "default",

@@ -113,6 +113,21 @@ HOST_OWN_JOBS = ("host.install", "host.setup", "host.update", "host.reboot")    
 STATUS_JOBS = ("environment.deploy", "environment.destroy")
 
 
+def repair_failed_status(db: Session) -> int:
+    """An environment is only 'failed' when its latest deploy or destroy didn't succeed. Before STATUS_JOBS, any failed
+    linked job (a rotation, say) also set it; those are put back to 'deployed' here (agent1 and krbwin11 on OZ)."""
+    fixed = 0
+    for env in db.scalars(select(Environment).where(Environment.status == "failed")):
+        last = db.scalar(select(Job).where(Job.environment_id == env.id, Job.type.in_(STATUS_JOBS))
+                         .order_by(Job.id.desc()).limit(1))
+        if last is not None and last.type == "environment.deploy" and last.state == "succeeded":
+            env.status = "deployed"
+            fixed += 1
+    if fixed:
+        db.commit()
+    return fixed
+
+
 def recover_stale(db: Session) -> None:
     """Fail jobs whose worker stopped heartbeating (crashed or restarted)."""
     cutoff = utcnow() - STALE_AFTER
@@ -706,6 +721,8 @@ def serve(slots: int | None = None) -> None:
             last_recover = time.monotonic()
             with session_factory()() as db:
                 recover_stale(db)
+                if repair_failed_status(db):
+                    log.info("environments wrongly marked failed were put back to deployed")
             with session_factory()() as db:
                 sync_templates(db)
             with session_factory()() as db:

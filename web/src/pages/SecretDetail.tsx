@@ -55,6 +55,7 @@ export default function SecretDetail() {
         } />
       {saved && <Alert severity="success" onClose={() => setSaved("")}>{saved}</Alert>}
       {p.status === "failed" && <Alert severity="error">Last rotation failed: {p.last_error}</Alert>}
+      {p.status === "waiting" && <Alert severity="warning">Waiting: {p.last_error.replace(/^waiting: /, "")}.</Alert>}
       {p.needs_restart && (
         <Alert severity="info">
           Rotating this secret restarts a service, so it rotates at most weekly, inside the maintenance window
