@@ -95,6 +95,9 @@ def rotate_env_now(env_id: int, kind: str, request: Request, db: Session = Depen
 
 # --- VM power and start order (design §28.3, questions 108-111) --------------------------------
 
+POWER_STATUSES = ("deployed", "failed")
+
+
 class PowerIn(BaseModel):
     action: Literal["start", "shutdown", "restart", "force_off"]
     vms: list[str] | None = Field(default=None, max_length=200)      # None: the whole environment
@@ -129,7 +132,7 @@ def env_vms(env_id: int, db: Session = Depends(get_db), p: Principal = Depends(c
                         "state": v["state"] if v else "missing", "online": bool(v and v["online"]),
                         "responding": v.get("responding") if v else None})
     return {"collected_at": row.collected_at if row else None, "vms": out,
-            "can_operate": is_owner(db, p, "environment", e.id) and e.status == "deployed"}
+            "can_operate": is_owner(db, p, "environment", e.id) and e.status in POWER_STATUSES}
 
 
 @router.post("/{env_id}/power")
@@ -137,8 +140,8 @@ def power(env_id: int, body: PowerIn, request: Request, db: Session = Depends(ge
           p: Principal = Depends(current_principal)):
     e = _get(db, env_id, p)
     _owner_or_403(db, p, e, "start, stop or restart its VMs")
-    if e.status != "deployed":
-        raise HTTPException(status_code=409, detail="Only a deployed environment's VMs can be started or stopped")
+    if e.status not in POWER_STATUSES:      # a failed environment's VMs still exist: starting them is how you look at what went wrong
+        raise HTTPException(status_code=409, detail="Only a deployed (or failed) environment's VMs can be started or stopped")
     names = [n for g in (e.spec or {}).get("host_groups", []) for n in instance_names(g)]
     if body.vms is not None:
         unknown = [n for n in body.vms if n not in names]

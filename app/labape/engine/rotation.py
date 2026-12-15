@@ -28,7 +28,9 @@ from ..security import _fernet, audit, decrypt_value, encrypt_value, get_secret,
 from . import hostio
 
 log = logging.getLogger("labape.rotation")
-RETRY_HOURS = 1
+RETRY_HOURS = 1                       # after a first failure; each further one doubles it, up to a day
+MAX_RETRY_HOURS = 24
+STATS_FRESH = dt.timedelta(minutes=10)
 RESTART_INTERVAL_HOURS = 168          # restart-needing rotations: weekly, in the window (question 81)
 ELEVATED_PREFIX = "elevated/"
 
@@ -571,6 +573,13 @@ def _aware(t: dt.datetime | None) -> dt.datetime | None:
     return t if t is None or t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
 
 
+def _account_exists(db: Session, p: SecretPolicy) -> bool:
+    from .. import env_accounts
+    from ..models import Environment
+    env = db.get(Environment, (p.params or {}).get("environment_id"))
+    return env is not None and any(a.get("name") == (p.params or {}).get("account") for a in env_accounts.accounts(env))
+
+
 def rotatable(db: Session, p: SecretPolicy) -> bool:
     """Whether LABaPe could rotate this policy at all, whatever its date: the rotator is automatic, the secret is
     not managed by its store, its environment is deployed, it has the elevated account it needs, and its store is
@@ -580,6 +589,8 @@ def rotatable(db: Session, p: SecretPolicy) -> bool:
         return False
     if p.kind in ENV_KINDS and not _env_deployed(db, p):
         return False
+    if p.kind == "env_account" and not _account_exists(db, p):
+        return False                                  # deleted from the environment: nothing to rotate, nothing to fail hourly
     if r.needs_elevated and not p.elevated_ref:      # a reminder until it has an elevated account
         return False
     if p.kind in STORE_ROTATORS and not store_ready(db, p.kind):
@@ -624,6 +635,42 @@ def request_agent(db: Session, policy: SecretPolicy, actor: str) -> str:
     return req["id"]
 
 
+def retry_delay(p: SecretPolicy) -> dt.timedelta:
+    """How long until the next try after a failure: an hour, then 2, 4, 8, 16 and a day (the count is kept in the
+    policy's params and reset by a success). A fixed hour hammered a broken account with bad passwords all day."""
+    n = int((p.params or {}).get("fails", 0)) + 1
+    p.params = {**(p.params or {}), "fails": n}
+    return dt.timedelta(hours=min(MAX_RETRY_HOURS, RETRY_HOURS * 2 ** (n - 1)))
+
+
+def _succeeded(p: SecretPolicy) -> None:
+    p.params = {k: v for k, v in (p.params or {}).items() if k != "fails"}
+
+
+def env_vms_off(db: Session, p: SecretPolicy) -> bool:
+    """True when the host's fresh stats say none of the policy's environment's VMs is running: a rotation would only
+    fail (and look like a broken password), so it waits until they are on. Unknown (no fresh stats): False, try."""
+    from .. import spread
+    from ..models import Environment, HostStats
+    from ..naming import instance_names
+    env = db.get(Environment, (p.params or {}).get("environment_id"))
+    if env is None:
+        return False
+    rows = {r.kvm_host_id: r for r in db.scalars(select(HostStats).where(
+        HostStats.kvm_host_id.in_(spread.host_ids(env) + [env.kvm_host_id])))}
+    seen = False
+    for g in (env.spec or {}).get("host_groups", []):
+        row = rows.get(spread.group_host_id(env, g))
+        if row is None or row.error or utcnow() - _aware(row.collected_at) > STATS_FRESH:
+            return False
+        states = {v["name"]: v.get("state") for v in (row.stats or {}).get("vms", [])}
+        for name in instance_names(g):
+            if states.get(name) == "running":
+                return False
+            seen = True
+    return seen
+
+
 def reconcile_agent(db: Session) -> None:
     """Record the outcome of rotations the agent finished."""
     from .. import update
@@ -637,9 +684,10 @@ def reconcile_agent(db: Session) -> None:
             p.status, p.last_error = "ok", ""
             p.last_rotated_at = utcnow()
             p.next_due_at = utcnow() + dt.timedelta(hours=p.interval_hours)
+            _succeeded(p)
         else:
             p.status, p.last_error = "failed", (st.get("message") or "the agent reported a failure")[:2000]
-            p.next_due_at = utcnow() + dt.timedelta(hours=RETRY_HOURS)
+            p.next_due_at = utcnow() + retry_delay(p)
         db.commit()
         audit(db, "update-agent", "secret.rotate", object_type="secret_policy", object_id=p.id,
               outcome="ok" if p.status == "ok" else "failed", detail={"name": p.name, "message": st.get("message")})
@@ -657,12 +705,18 @@ def schedule(db: Session, now: dt.datetime | None = None) -> list[int]:
     for p in due(db, now):
         if p.id in busy or p.status == "running":
             continue
+        if p.kind in ENV_KINDS and env_vms_off(db, p):
+            note = "waiting: the environment's VMs are off; it rotates once they are on"
+            if p.last_error != note:
+                p.last_error = note
+                db.commit()
+            continue
         if uses_agent(db, p.kind):
             try:
                 request_agent(db, p, "system")
             except RotationError as exc:
                 p.status, p.last_error = "failed", str(exc)
-                p.next_due_at = utcnow() + dt.timedelta(hours=RETRY_HOURS)
+                p.next_due_at = utcnow() + retry_delay(p)
                 db.commit()
             continue
         job = Job(type="secret.rotate", params={"policy_id": p.id}, requested_by="system",
@@ -695,11 +749,12 @@ def run_job(db: Session, job: Job) -> int:
             db.rollback()
             policy = db.get(SecretPolicy, policy.id)
             policy.status, policy.last_error = "failed", str(exc)[:2000]
-            policy.next_due_at = utcnow() + dt.timedelta(hours=RETRY_HOURS)
+            delay = retry_delay(policy)
+            policy.next_due_at = utcnow() + delay
             db.commit()
             audit(db, job.requested_by, "secret.rotate", object_type="secret_policy", object_id=policy.id,
                   outcome="failed", detail={"name": policy.name, "error": str(exc)[:500]})
-            log.write(f"labape: rotation failed, the old secret stays: {exc}\nlabape: retrying in {RETRY_HOURS} hour(s)\n")
+            log.write(f"labape: rotation failed, the old secret stays: {exc}\nlabape: retrying in {delay.total_seconds() / 3600:g} hour(s)\n")
             return 1
         finally:
             if started_maintenance:
@@ -707,6 +762,7 @@ def run_job(db: Session, job: Job) -> int:
         policy.status, policy.last_error = "ok", ""
         policy.last_rotated_at = utcnow()
         policy.next_due_at = utcnow() + dt.timedelta(hours=policy.interval_hours)
+        _succeeded(policy)
         db.commit()
         link_secrets(db)                                  # a first rotation makes the catalog row
         audit(db, job.requested_by, "secret.rotate", object_type="secret_policy", object_id=policy.id,
