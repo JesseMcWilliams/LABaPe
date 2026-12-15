@@ -364,3 +364,11 @@ Also 2026-10-14: Authentik high availability (several server and worker replicas
 234. ~~**Where "scheduled" comes from.**~~ **Answered (2026-11-13):** the host's own `smartd.conf`, read at collection time.
 235. **Hours in the host's local time (self-test plan).** Open. Recommendation: yes, smartd's own clock, with the host's zone shown in the dialog.
 236. **Saving the stack default queues a setup job for every ready host in default mode (self-test plan).** Open. Recommendation: yes, with the confirm dialog naming how many hosts.
+237. ~~**The Forgejo host name.**~~ **Answered (2026-12-15):** `git.<stack domain>` by default at install; the instance on the Director answers to that name, and this lab's KVM host (Willow) uses `labgit.<domain>` (the `ForgejoHostname` answer).
+238. ~~**The Web proxy page's reach.**~~ **Answered (2026-12-15):** Read all sites; add and remove only the page's own entries; the stack's own entries are read-only.
+239. ~~**The SSH port.**~~ **Answered (2026-12-15):** Host port 2222, a setting.
+240. ~~**Default on, including the Pi Director.**~~ **Answered (2026-12-15):** On by default; a stack under 2 GB asks and defaults to off. The Director is the instance that answers to `git.<domain>`, so it is on there by choice.
+241. ~~**Who is a Forgejo admin.**~~ **Answered (2026-12-15):** The Authentik group `forgejo-admins`.
+242. ~~**Break-glass admin visibility.**~~ **Answered (2026-12-15):** Shown once to a LABaPe admin on request (audited), can be reset, never listed.
+243. ~~**Order of the F5 ideas.**~~ **Answered (2026-12-15):** Decide each when F3 is done; the repository mirror first.
+244. **An internal DNS for the stack (Forgejo plan risk 1).** Open. Nothing creates the `git.<domain>`/`labgit` records today. Recommendation: a small `dnsmasq` or CoreDNS service in the stack (profile, own batch) that answers the stack's names and the environments' hosts and forwards the rest; start with a read-only "names the stack needs" list on the dashboard, then the resolver. Open sub-questions: which hosts use it (the LAN's DHCP, or only environments), and whether it replaces the per-environment DNS the AD roles already run.
