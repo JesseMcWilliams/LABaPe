@@ -21,7 +21,7 @@ from ..db import get_db
 from ..engine import filedist, hostio
 from ..engine.hoststats import assess
 from ..errors import FieldError
-from ..engine import hostadmin, hostcontainers, hostdelete, hostpools, hostpower, pathperms, selftests
+from ..engine import hostadmin, hostcontainers, hostdelete, hostpools, hostpower, hostsetup, pathperms, selftests
 from ..models import HostContainers, HostFacts, HostMetric, HostStats, Job, KvmHost, Network
 from ..permissions import visible_hosts
 from ..models import utcnow
@@ -54,6 +54,8 @@ class HostIn(BaseModel):
     files_path: str = Field(default="", pattern=r"^(/[A-Za-z0-9._/-]+)?$", max_length=255)
     disk_free_pct: int | None = Field(default=None, ge=1, le=50)
     heartbeat: bool = True
+    # Where its own mail goes (mdadm, smartd): host:port of another stack's Mailpit; empty: this stack's.
+    alert_mail: str = Field(default="", pattern=r"^([A-Za-z0-9.-]+(:[0-9]{1,5})?)?$", max_length=255)
 
 
 def _out(h: KvmHost) -> dict:
@@ -62,7 +64,7 @@ def _out(h: KvmHost) -> dict:
                                        "ssh_user", "access_status", "access_error", "access_at", "log_forward",
                                        "log_forward_until", "log_forward_error", "is_primary",
                                        "files_from_share", "role", "stack_url", "files_path", "disk_free_pct",
-                                       "container_alerts", "heartbeat")} | {
+                                       "container_alerts", "heartbeat", "alert_mail")} | {
         # What it uses now (F1): the primary keeps the stack's file locations (Settings → File locations).
         "files_dir": "" if h.is_primary else filedist.files_path(h)}
 
@@ -212,7 +214,7 @@ def update_host(host_id: int, body: HostIn, request: Request, db: Session = Depe
     _check_uri(body.libvirt_uri)
     data = body.model_dump()
     for k in ("ssh_address", "ssh_port", "ssh_user", "is_primary", "files_from_share", "role",
-              "stack_url", "files_path", "disk_free_pct", "heartbeat"):    # kept unless sent
+              "stack_url", "files_path", "disk_free_pct", "heartbeat", "alert_mail"):    # kept unless sent
         if k not in body.model_fields_set:
             data.pop(k)
     if data.get("is_primary") is False and h.is_primary:
@@ -225,6 +227,7 @@ def update_host(host_id: int, body: HostIn, request: Request, db: Session = Depe
     became_primary = bool(data.get("is_primary")) and not h.is_primary
     old_files = filedist.files_path(h)
     old_paths = (h.vm_storage_path, h.template_storage_path)
+    mail_changed = "alert_mail" in data and data["alert_mail"] != h.alert_mail
     for k, v in data.items():
         setattr(h, k, v)
     new_files = filedist.files_path(h)
@@ -240,6 +243,8 @@ def update_host(host_id: int, body: HostIn, request: Request, db: Session = Depe
                    requested_by=p.username)
         db.add(move)
     db.commit()
+    if mail_changed and h.access_status == "ready":
+        hostsetup.queue(db, h, p.username, steps=["Prereq.AlertMail"])      # points its mail program at the new server
     if became_primary and hostio.is_remote(h.libvirt_uri):
         try:                                  # the Files page will keep files there (design §29.5)
             hostadmin.ensure_file_roots(db, h)

@@ -359,6 +359,27 @@ if [ "$ACTION" = ca_lifetime ]; then
   exit 0
 fi
 
+if [ "$ACTION" = mail ]; then
+  # Admin -> Mail (design §93): the address the stack's Mailpit takes the hosts' own mail on (SMTP 1025), LABAPE_MAIL_BIND
+  # in .env: 127.0.0.1 is this host only; the stack's address lets other hosts (a KVM host this stack doesn't manage) send to it.
+  case "$TARGET" in
+    listen)
+      addr="$(field "$U/processing.json" address)"
+      [[ "$addr" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || { status failed checking "no valid address for the mail server"; finish; exit 0; }
+      status running applying "Mail: Mailpit takes the hosts' mail on $addr port 1025"
+      if grep -q '^LABAPE_MAIL_BIND=' "$C/.env"; then sed -i "s|^LABAPE_MAIL_BIND=.*|LABAPE_MAIL_BIND=$addr|" "$C/.env"; else echo "LABAPE_MAIL_BIND=$addr" >> "$C/.env"; fi
+      if out="$(cd "$C" && "${COMPOSE[@]}" up -d --force-recreate --no-deps labape-mailpit 2>&1)"; then
+        echo "{\"listen\": \"$addr\", \"at\": \"$(date -u +%FT%TZ)\"}" > "$U/mail.json"
+        status succeeded done "Mail: Mailpit takes the hosts' mail on $addr port 1025"
+      else
+        status failed applying "Mail: Mailpit didn't restart: $(printf '%s' "$out" | tail -n 1)"
+      fi ;;
+    *) status failed checking "unknown Mail operation $TARGET" ;;
+  esac
+  finish
+  exit 0
+fi
+
 if [ "$ACTION" = dns ]; then
   # Admin -> DNS (design §92): start or stop the resolver (compose profile dns). It listens on the stack's address only,
   # LABAPE_DNS_BIND in .env, so the host's own resolver on 127.0.0.53 is left alone. The hosts file is LABaPe's to write.

@@ -14,6 +14,7 @@ a hash of what was written; Mailpit leaves the same one in `applied` once it run
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
 import re
@@ -164,6 +165,28 @@ def startup(db: Session) -> list[str]:
     return done
 
 
+def listen_state() -> str:
+    """The address Mailpit's SMTP port is published on, as the update agent last set it ('' when never set: this
+    host only, the default)."""
+    from . import update
+    try:
+        return str(json.loads((update.folder() / "mail.json").read_text(encoding="utf-8")).get("listen", ""))
+    except (OSError, ValueError):
+        return ""
+
+
+def queue_listen(address: str, actor: str) -> dict:
+    """Ask the update agent to publish Mailpit's SMTP port on the address (an IPv4 address; 127.0.0.1: this host only)."""
+    from . import update
+    if not re.fullmatch(r"(\d{1,3}\.){3}\d{1,3}", address) or any(int(x) > 255 for x in address.split(".")):
+        raise ValueError("an IPv4 address, such as the stack's own")
+    if not update.agent_installed():
+        raise ValueError("the update agent isn't installed on this host: set LABAPE_MAIL_BIND in container/.env and recreate labape-mailpit")
+    if update.busy():
+        raise ValueError("the update agent is busy with something else; try again when it has finished")
+    return update.write_request("mail", "listen", actor, address=address)
+
+
 def status(db: Session) -> dict:
     """What the Mail page shows: is Mailpit up, what it holds, whether it runs the latest options."""
     out = {"available": available(), "reachable": False, "version": "", "messages": 0, "unread": 0, "database_bytes": 0,
@@ -185,4 +208,7 @@ def status(db: Session) -> dict:
     out["email_uses_mailpit"] = uses_mailpit(smtp)
     out["email"] = {"enabled": smtp.enabled, "host": smtp.host, "port": smtp.port, "from_address": smtp.from_address}
     out["alert_recipients"] = appsettings.get(db, "monitoring").email_to
+    out["listen"] = listen_state()
+    from .engine.hostadmin import stack_mail_host
+    out["stack_address"] = stack_mail_host(db).rpartition(":")[0]       # what the field suggests
     return out
