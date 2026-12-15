@@ -12,6 +12,15 @@
 	default_sni {$LABAPE_HOSTNAME}
 }
 
+# Forgejo (design §85) on its own name.
+{$LABAPE_FORGEJO_HOSTNAME:git.invalid} {
+	tls {$LABAPE_TLS:internal}
+	encode gzip
+	reverse_proxy labape-forgejo:3000 {
+		flush_interval -1
+	}
+}
+
 {$LABAPE_HOSTNAME} {
 	tls {$LABAPE_TLS:internal}
 	encode gzip

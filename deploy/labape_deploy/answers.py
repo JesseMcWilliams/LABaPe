@@ -49,6 +49,18 @@ def _primary_ip() -> str:
         return ""
 
 
+def _forgejo_default(web: str) -> str:
+    """git.<domain> for a web name that is a host name in a domain (labape.jlm.abq -> git.jlm.abq); '' for an address."""
+    if not web or _is_ip(web):
+        return ""
+    parts = web.lower().split(".")
+    return "git." + ".".join(parts[1:]) if len(parts) > 1 else f"git.{parts[0]}"
+
+
+def _is_name(v) -> bool:
+    return bool(v) and not _is_ip(v) and re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*", str(v)) is not None
+
+
 def _is_ip(v) -> bool:
     try:
         ipaddress.IPv4Address(str(v))
@@ -136,6 +148,13 @@ ANSWERS: dict[str, Answer] = {a.name: a for a in [
            validate=lambda v: None if _is_ip(v) else "give an IPv4 address, or 0.0.0.0 for every address"),
     Answer("InstallRemoteAccess", "Install browser remote access (guacd: SSH, RDP and VM consoles)?", kind="bool",
            default=True),
+    Answer("InstallForgejo", "Install Forgejo (git hosting) in the stack, signed in through the stack's provider?",
+           kind="bool", default=True),
+    Answer("ForgejoHostname", "Name Forgejo answers to (it must resolve to this host)",
+           default=lambda a: _forgejo_default(a.get("WebHostname", "")), validate=lambda v: None if _is_name(v) else
+           "give a host name such as git.example.lan (not an address)"),
+    Answer("ForgejoSshPort", "Port Forgejo's git-over-SSH server is published on (the host's own sshd keeps 22)",
+           default="2222", validate=lambda v: None if str(v).isdigit() and 1 <= int(v) <= 65535 else "give a port number"),
     Answer("InstallUpdateAgent", "Install the update agent (updates and secret rotation from the web interface)?",
            kind="bool", default=True),
     # An answer file from before this question that named an existing provider (or none) keeps it.

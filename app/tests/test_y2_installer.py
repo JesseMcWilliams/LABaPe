@@ -63,7 +63,7 @@ def test_conditional_questions():
     inst = _installer()
     need = inst.CONDITIONAL_NEEDS
     a = A.Resolver(interactive=False)
-    a.add({"InstallAuthentik": True, "InstallConjur": False, "InstallSyslog": False})
+    a.add({"InstallAuthentik": True, "InstallConjur": False, "InstallSyslog": False, "InstallForgejo": False})
     assert need["Stack.Auth"](a) == ["AuthentikAdminUser"]                    # your own login; the email only once a user is named
     a.add({"AuthentikAdminUser": "jesse"})
     assert need["Stack.Auth"](a) == ["AuthentikAdminUser", "AuthentikAdminEmail"]
@@ -71,7 +71,7 @@ def test_conditional_questions():
     b = A.Resolver(interactive=False)
     b.add({"InstallAuthentik": False, "AuthMode": "existing", "InstallConjur": True, "InstallSyslog": True})
     assert need["Stack.Auth"](b) == ["AuthMode", "OidcIssuer", "OidcClientId"]
-    assert need["Stack.Stores"](b) == ["PlatformStore"] and need["Stack.Services"](b) == ["SyslogBind"]
+    assert need["Stack.Stores"](b) == ["PlatformStore"] and need["Stack.Services"](b) == ["SyslogBind", "ForgejoHostname", "ForgejoSshPort"]
     c = A.Resolver(interactive=False)
     c.add({"InstallAuthentik": False})
     assert c.need("AuthMode") == "test-authentik"                             # a throwaway for the first sign-in
@@ -651,3 +651,31 @@ def test_smart_tests_are_scheduled_on_devicescan_once(tmp_path, monkeypatch):
     assert S.prereq_smart_tests(c)[0] == S.NA
     names = [s[0] for s in _installer().STEPS]
     assert names.index("Prereq.SmartAlerts") < names.index("Prereq.SmartTests") < names.index("Net.Validate")
+
+
+def test_forgejo_answers_and_parking():
+    assert A._forgejo_default("labape.jlm.abq") == "git.jlm.abq"
+    assert A._forgejo_default("172.21.20.11") == "" and A._forgejo_default("") == ""
+    assert A.ANSWERS["ForgejoHostname"].validate("labgit.jlm.abq") is None
+    assert A.ANSWERS["ForgejoHostname"].validate("10.0.0.5") and A.ANSWERS["ForgejoHostname"].validate("bad name")
+    assert A.ANSWERS["ForgejoSshPort"].validate("2222") is None and A.ANSWERS["ForgejoSshPort"].validate("70000")
+    off = S.services_override({"InstallForgejo": False})
+    for svc in ("labape-forgejo-init", "labape-forgejo"):
+        assert f'  {svc}:\n    profiles: !override ["off"]\n' in off
+    a = A.Resolver(interactive=False)
+    a.add({"WebHostname": "labape.jlm.abq", "InstallForgejo": True})
+    need = _installer().CONDITIONAL_NEEDS
+    assert need["Stack.Services"](a)[-2:] == ["ForgejoHostname", "ForgejoSshPort"] and a.need("ForgejoHostname") == "git.jlm.abq"
+    assert "Stack.Forgejo" in _installer().STEP_NAMES
+
+
+def test_forgejo_compose_and_caddy_wiring():
+    root = DEPLOY.parent / "container"
+    compose = (root / "compose.yaml").read_text(encoding="utf-8")
+    assert "codeberg.org/forgejo/forgejo:15.0.13-rootless" in compose and "labape-forgejo-init:" in compose
+    assert "service_completed_successfully" in compose and "FORGEJO__database__PASSWD__FILE: /conf/db_password" in compose
+    assert "LABAPE_FORGEJO_HOSTNAME" in compose.split("  caddy:")[1].split("  # ---")[0]       # Caddy gets the name
+    for name in ("Caddyfile", "Caddyfile.names", "Caddyfile.labape-ca"):
+        assert "labape-forgejo:3000" in (root / "caddy" / name).read_text(encoding="utf-8")
+    assert "LABAPE_FORGEJO_HOSTNAME" in (root / "caddy" / "web-tls.sh").read_text(encoding="utf-8")   # the certificate's SANs
+    assert "labape-forgejo" in S.LOGGED_SERVICES

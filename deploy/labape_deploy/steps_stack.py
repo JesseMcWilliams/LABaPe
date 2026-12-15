@@ -88,10 +88,11 @@ OPTIONAL_SERVICES = {
     "InstallConjur": ("labape-conjur-db", "labape-conjur", "labape-conjur-tls"),
     "InstallSyslog": ("labape-syslog-db", "labape-syslog"),
     "InstallRemoteAccess": ("labape-guacd",),
+    "InstallForgejo": ("labape-forgejo-init", "labape-forgejo"),
 }
 # Services whose output container/compose.yaml sends to the stack syslog collector (design §53.2): all but the collector.
 LOGGED_SERVICES = ("postgres", "labape-mailpit", "labape-ca", "labape-api", "labape-worker", "labape-guacd", "caddy",
-                   "labape-openbao", "labape-conjur-db", "labape-conjur", "labape-conjur-tls")
+                   "labape-openbao", "labape-forgejo-init", "labape-forgejo", "labape-conjur-db", "labape-conjur", "labape-conjur-tls")
 OVERRIDE_HEADER = "# Written by deploy/install-labape.py (Stack.Services). Don't edit: re-run the installer.\n"
 
 
@@ -143,9 +144,36 @@ def stack_services(c: Ctx):
     env = {"LABAPE_CONJUR": "yes" if c.a.need("InstallConjur") else "no", "LABAPE_MAIL_BIND": c.a.need("MailBind")}
     if c.a.need("InstallSyslog"):
         env["LABAPE_SYSLOG_BIND"] = c.a.need("SyslogBind")
+    if c.a.need("InstallForgejo"):
+        env["LABAPE_FORGEJO_HOSTNAME"] = c.a.need("ForgejoHostname").lower()
+        env["LABAPE_FORGEJO_SSH_PORT"] = str(c.a.need("ForgejoSshPort"))
     _set_env(c, cdir / ".env", env)
     chosen = [k.removeprefix("Install") for k in OPTIONAL_SERVICES if c.a.answers.get(k, True)]
     return DONE, f"optional services: {', '.join(chosen) or 'none'}" + ("" if text is None else " (others parked)")
+
+
+def stack_forgejo(c: Ctx):
+    """Forgejo's break-glass administrator (design §85): created once, its password kept on the stack's
+    Forgejo configuration volume (container/forgejo/bootstrap.sh). Forgejo itself is a compose service that
+    Stack.Up started; the web certificate carries its name (Stack.WebTls)."""
+    if not c.a.need("InstallForgejo"):
+        return NA, "Forgejo isn't installed"
+    if c.r.dry_run:
+        return DONE, "dry run"
+    cdir = c.repo / "container"
+    deadline = time.time() + 240
+    while True:
+        res = c.r.run(c.compose + ["exec", "-T", "labape-forgejo", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/healthz"],
+                      cwd=cdir, check=False, capture=True)
+        if res.returncode == 0:
+            break
+        if time.time() > deadline:
+            raise StepError("Forgejo didn't answer within 4 minutes; check `docker compose logs labape-forgejo` in container/")
+        time.sleep(5)
+    res = c.r.run(c.compose + ["exec", "-T", "labape-forgejo", "sh", "/labape/bootstrap.sh"], cwd=cdir, check=False, capture=True)
+    if res.returncode != 0:
+        raise StepError("couldn't create Forgejo's break-glass administrator: " + (res.stderr or res.stdout or "").strip()[-400:])
+    return DONE, f"https://{c.a.need('ForgejoHostname')}/ answers; break-glass administrator in place (git over SSH on port {c.a.need('ForgejoSshPort')})"
 
 
 def ask_authentik_admin_password(a) -> None:

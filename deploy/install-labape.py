@@ -104,7 +104,7 @@ STEPS = [
      "Docker (or Podman) and compose"),
     ("Stack.Setup", S.stack_setup, ["InstallWebUi", "WebHostname", "Tls", "VmStoragePath", "ServiceUser"], web,
      "container/.env, generated secrets, config and engine secrets"),
-    ("Stack.Services", S.stack_services, ["InstallWebUi", "InstallConjur", "InstallSyslog", "InstallRemoteAccess"], web,
+    ("Stack.Services", S.stack_services, ["InstallWebUi", "InstallConjur", "InstallSyslog", "InstallRemoteAccess", "InstallForgejo"], web,
      "Which optional services run (compose.override.yaml) and where the syslog collector listens"),
     ("Stack.Auth", S.stack_auth, ["InstallWebUi", "InstallAuthentik", "WebHostname"], web,
      "Sign-in: Authentik installed with LABaPe, an existing OIDC provider, a throwaway Authentik, or none"),
@@ -112,6 +112,8 @@ STEPS = [
     ("Stack.Up", S.stack_up, ["InstallWebUi", "ContainerRuntime", "WebHostname"], web, "Start the stack"),
     ("Stack.WebTls", S.stack_web_tls, ["InstallWebUi", "Tls", "ServiceUser"], web,
      "The web certificate with every name of the stack (host name, FQDN, address) from the platform CA"),
+    ("Stack.Forgejo", S.stack_forgejo, ["InstallWebUi", "InstallForgejo", "ContainerRuntime"], web,
+     "Forgejo: wait until it answers, create its break-glass administrator"),
     ("Stack.AuthentikAdmin", S.stack_authentik_admin, ["InstallWebUi", "ContainerRuntime"], web,
      "akadmin's first password into the secret store; its plain copy in tools/authentik-test/.env blanked"),
     ("Stack.Stores", S.stack_stores, ["InstallWebUi", "ContainerRuntime", "ServiceUser", "InstallConjur"], web,
@@ -133,7 +135,8 @@ STEP_NAMES = [s[0] for s in STEPS]
 
 # Extra answers a step needs only when another answer has a given value.
 CONDITIONAL_NEEDS = {
-    "Stack.Services": lambda a: ["SyslogBind"] if a.need("InstallSyslog") else [],
+    "Stack.Services": lambda a: (["SyslogBind"] if a.need("InstallSyslog") else []) + (
+        ["ForgejoHostname", "ForgejoSshPort"] if a.need("InstallForgejo") else []),
     "Stack.Stores": lambda a: ["PlatformStore"] if a.need("InstallConjur") else [],
     "Stack.Auth": lambda a: ["AuthentikAdminUser"] + (["AuthentikAdminEmail"] if a.answers.get("AuthentikAdminUser") else []) if a.need("InstallAuthentik") else (
         ["AuthMode"] + (["OidcIssuer", "OidcClientId"] if a.need("AuthMode") == "existing" else [])
