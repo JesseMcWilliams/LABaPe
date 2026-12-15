@@ -68,4 +68,4 @@ def test_the_update_agent_applies_the_acme_lifetime():
 
 def test_the_linked_backups_folder_is_made_the_service_users():
     text = (Path(__file__).resolve().parents[2] / "container" / "entrypoint.sh").read_text(encoding="utf-8")
-    assert "/data/backups/linked" in text
+    assert "/data/backups/linked" in text and "/data/VMs/LABaPe/.labape-files" in text

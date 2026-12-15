@@ -25,7 +25,7 @@ name="$(getent passwd "$uid" | cut -d: -f1)"
 
 # The folders this container writes belong to the service user. Once per folder: the marker records who owns it.
 # A read-only mount, or a folder that isn't mounted here, is skipped.
-for d in ${LABAPE_OWN_DIRS:-/var/lib/labape /var/lib/labape-transcripts /var/lib/labape-recordings /var/lib/labape-mailpit /var/lib/labape-syslog/conf /var/lib/labape-syslog/tls /data/backups/linked}; do
+for d in ${LABAPE_OWN_DIRS:-/var/lib/labape /var/lib/labape-transcripts /var/lib/labape-recordings /var/lib/labape-mailpit /var/lib/labape-syslog/conf /var/lib/labape-syslog/tls /data/backups/linked /data/VMs/LABaPe/.labape-files}; do
   [ -d "$d" ] || continue
   marker="$d/.labape-owner"
   [ "$(cat "$marker" 2>/dev/null)" = "$uid:$gid" ] && continue
