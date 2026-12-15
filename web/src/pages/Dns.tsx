@@ -1,10 +1,11 @@
 // Admin -> DNS (design §92): the names the stack's own resolver answers, where it listens, and manual records.
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Chip, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from "@mui/material";
+import { Alert, Button, Checkbox, Chip, FormControlLabel, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from "@mui/material";
 import { api } from "../api";
 
 interface Rec { name: string; address: string; source: string; note: string }
 interface Overview {
+  forward_ad: boolean; ad_zones: { domain: string; servers: string[]; environment: string }[];
   enabled: boolean; address: string; upstream: string[]; manual: { name: string; address: string; note: string }[];
   records: Rec[]; domain: string; state: { running: boolean; address?: string; at: string } | null; agent: boolean; busy: boolean;
 }
@@ -15,13 +16,14 @@ export default function Dns() {
   const [msg, setMsg] = useState("");
   const [address, setAddress] = useState("");
   const [upstream, setUpstream] = useState("");
+  const [fwdAd, setFwdAd] = useState(true);
   const [rec, setRec] = useState({ name: "", address: "", note: "" });
   const load = useCallback(() => api.get<Overview>("/api/admin/dns").then((d) => { setO(d); return d; }, (e) => { setError(e.message); }), []);
-  useEffect(() => { void load().then((d) => { if (d) { setAddress(d.address); setUpstream(d.upstream.join(", ")); } }); }, [load]);
+  useEffect(() => { void load().then((d) => { if (d) { setAddress(d.address); setUpstream(d.upstream.join(", ")); setFwdAd(d.forward_ad); } }); }, [load]);
   if (!o) return error ? <Alert severity="error">{error}</Alert> : null;
 
   const fail = (e: Error) => setError(e.message);
-  const saveSettings = () => api.put("/api/admin/dns/settings", { address, upstream: upstream.split(/[\s,]+/).filter(Boolean) })
+  const saveSettings = () => api.put("/api/admin/dns/settings", { address, upstream: upstream.split(/[\s,]+/).filter(Boolean), forward_ad: fwdAd })
     .then(() => { setMsg("Saved."); setError(""); void load(); }, fail);
   const addRec = () => api.put("/api/admin/dns/manual", rec).then(() => { setRec({ name: "", address: "", note: "" }); setError(""); void load(); }, fail);
   const delRec = (name: string) => api.del(`/api/admin/dns/manual/${encodeURIComponent(name)}`).then(() => void load(), fail);
@@ -53,6 +55,13 @@ export default function Dns() {
             helperText="The host address the resolver listens on (port 53) and answers the stack's names with. Not the host's 127.0.0.53." />
           <TextField size="small" label="Upstream servers" value={upstream} onChange={(e) => setUpstream(e.target.value)}
             helperText="Up to four, separated by commas. Empty: the stack host's own resolvers (the DHCP-provided ones)." />
+          <FormControlLabel control={<Checkbox checked={fwdAd} onChange={(e) => setFwdAd(e.target.checked)} />}
+            label="Send an environment's Active Directory domain to its domain controllers" />
+          {o.forward_ad && o.ad_zones.length > 0 && (
+            <Typography variant="caption" color="text.secondary">
+              Forwarded now: {o.ad_zones.map((z) => `${z.domain} to ${z.servers.join(", ")} (${z.environment})`).join("; ")}
+            </Typography>
+          )}
           <Stack direction="row" spacing={1}>
             <Button variant="outlined" onClick={() => void saveSettings()}>Save</Button>
             {!o.enabled || !running
