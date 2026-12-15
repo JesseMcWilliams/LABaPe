@@ -203,7 +203,8 @@ def hosts_for(env: Environment, inv: dict, a: dict) -> list[str]:
 
 def rotate(db: Session, env: Environment, name: str, log) -> str:
     """A new password for one account, set on its VMs; stored only once every host took it."""
-    from .engine.vmaccess import AccessError, _ansible, _hosts, _inventory, new_windows_password, remote_env
+    from .engine.vmaccess import (AccessError, KEY_DENIED, _ansible, _hosts, _inventory, new_windows_password, remote_env,
+                                  restore_linux_access)
     a = next((x for x in accounts(env) if x["name"] == name), None)
     if a is None:
         raise AccessError(f"{name} isn't one of {env.name}'s accounts any more")
@@ -233,11 +234,26 @@ def rotate(db: Session, env: Environment, name: str, log) -> str:
         failed += [h for h in windows if res.get(h) not in ("ok", "changed")]
         why.update(getattr(res, "errors", {}))
     if linux:
-        res = _ansible(inv2, ":".join(linux), "ansible.builtin.user",
-                       {"name": name, "password": "{{ labape_new_pw | password_hash('sha512') }}", "update_password": "always"},
-                       scrub=tuple(new.values()), task={"become": True})
-        failed += [h for h in linux if res.get(h) not in ("ok", "changed")]
-        why.update(getattr(res, "errors", {}))
+        user_args = {"name": name, "password": "{{ labape_new_pw | password_hash('sha512') }}", "update_password": "always"}
+
+        def run(hosts):
+            r = _ansible(inv2, ":".join(hosts), "ansible.builtin.user", user_args, scrub=tuple(new.values()), task={"become": True})
+            return {h: r.get(h) for h in hosts}, dict(getattr(r, "errors", {}))
+
+        status, errs = run(linux)
+        lost = [h for h in linux if status[h] not in ("ok", "changed") and KEY_DENIED in errs.get(h, "")]
+        if lost:           # LABaPe's key isn't on those VMs any more: put it back through the guest agent, then once more
+            back = restore_linux_access(db, env, lost, log)
+            again = [h for h in lost if back.get(h) == "restored"]
+            if again:
+                status2, errs2 = run(again)
+                status.update(status2)
+                errs.update(errs2)
+            for h in lost:
+                if back.get(h) != "restored":
+                    errs[h] = f"LABaPe's key is gone from it and couldn't be put back: {back.get(h)}"
+        failed += [h for h in linux if status[h] not in ("ok", "changed")]
+        why.update(errs)
     if local:
         for h in targets:
             if h not in failed:

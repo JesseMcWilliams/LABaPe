@@ -109,6 +109,53 @@ def remote_env(env: Environment) -> bool:
     return bool(env.kvm_host and hostio.is_remote(env.kvm_host.libvirt_uri))
 
 
+PUBKEY = re.compile(r"^ssh-(?:ed25519|rsa) [A-Za-z0-9+/=]{20,800}(?: [A-Za-z0-9@._-]{0,80})?$")
+USERNAME = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
+KEY_DENIED = "Permission denied (publickey"
+
+
+def restore_linux_access(db: Session, env: Environment, hosts: list[str], log, vms=None) -> dict[str, str]:
+    """Put LABaPe's current public key back in the account Ansible uses on Linux VMs that have lost it (switched off
+    through several key rotations, say), through the guest agent: no SSH, no password. {host: 'restored' or why not}."""
+    from ..models import KvmHost
+    from .. import spread
+    from ..naming import instance_names
+    from . import engine_secrets, power
+    pub = (engine_secrets._get(db, engine_secrets.SSH_PUB) or "").strip()
+    if not PUBKEY.match(pub):
+        return {h: "no usable public key in the secret store" for h in hosts}
+    inv = _inventory(db, env)
+    groups = {n: g for g in (env.spec or {}).get("host_groups", []) for n in instance_names(g)}
+    out: dict[str, str] = {}
+    for h in hosts:
+        user = str((_hosts(inv).get(h) or {}).get("ansible_user") or "labape")
+        g = groups.get(h)
+        if g is None or not USERNAME.match(user):
+            out[h] = "not one of the environment's VMs, or an unusual account name"
+            continue
+        host = db.get(KvmHost, spread.group_host_id(env, g))
+        script = (f"set -e; u='{user}'; d=\"$(getent passwd \"$u\" | cut -d: -f6)/.ssh\"; mkdir -p \"$d\"; "
+                  f"touch \"$d/authorized_keys\"; grep -qxF '{pub}' \"$d/authorized_keys\" || echo '{pub}' >> \"$d/authorized_keys\"; "
+                  "chown -R \"$u\": \"$d\"; chmod 700 \"$d\"; chmod 600 \"$d/authorized_keys\"; "
+                  "if command -v restorecon >/dev/null; then restorecon -R \"$d\" || true; fi")
+        vm = vms or power.Vms(host.libvirt_uri)
+        try:
+            try:
+                vm.add_ssh_key(h, user, pub)               # the agent's own command: works where guest-exec is blocked
+                code, text = 0, ""
+            except power.PowerError as first:
+                try:
+                    code, text = vm.guest_exec(h, script)  # an agent without it (older than qemu-ga 5.2)
+                except power.PowerError:
+                    raise first from None                  # blocked as well: the first error says why
+        except (power.PowerError, ValueError, KeyError) as exc:
+            out[h] = str(exc)[:200]
+            continue
+        out[h] = "restored" if code == 0 else f"the guest said: {text[:160]}"
+        log.write(f"labape: {env.name}: {h}: {'LABaPe key put back through the guest agent' if code == 0 else out[h]}\n")
+    return out
+
+
 def push_vm_key(db: Session, new_key: Path, current_key: Path, history_dir: Path, log) -> dict:
     new_pub = new_key.with_name(new_key.name + ".pub").read_text(encoding="utf-8").strip()
     hist = sorted(history_dir.glob("*.pub"), key=lambda p: p.name, reverse=True) if history_dir.is_dir() else []
