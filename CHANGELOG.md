@@ -7,6 +7,7 @@ Versions follow `vMAJOR.MINOR.PATCH`; the image is stamped with
 
 ## [Unreleased]
 
+- **A failed rotation no longer fails the environment.** Only a failed deploy or destroy marks an environment failed (before, any linked job did, and rotation then refused it every hour for good).
 - **DNS: Active Directory domains (batch D1c, design §92).** The internal DNS forwards each environment's AD domain to its domain controllers (a setting, on by default); the stack's own records still win.
 - **Internal DNS (batch D1, design §92).** Admin -> DNS runs a CoreDNS resolver (profile `dns`) that answers the stack's names, the Web proxy's sites, every environment VM and manual records, and forwards the rest upstream; the records follow the environments automatically.
 - **Documents and a CI runner in Forgejo (batch F5, design §91).** Admin -> Forgejo links to the mirrored guides and design documents, and sets up a Forgejo Actions runner (`runs-on: host`, jobs run in its own container with no Docker socket).

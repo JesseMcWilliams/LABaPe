@@ -107,6 +107,12 @@ def claim(db: Session, worker: str) -> Job | None:
 HOST_OWN_JOBS = ("host.install", "host.setup", "host.update", "host.reboot")        # these also run on a host not enabled for deploys
 
 
+# The jobs whose failure means the environment itself is broken (the others, such as a rotation or a power change,
+# fail on their own and leave the environment as it was: a failed rotation used to mark it failed, and rotation then
+# refused a "failed" environment every hour for good).
+STATUS_JOBS = ("environment.deploy", "environment.destroy")
+
+
 def recover_stale(db: Session) -> None:
     """Fail jobs whose worker stopped heartbeating (crashed or restarted)."""
     cutoff = utcnow() - STALE_AFTER
@@ -119,7 +125,7 @@ def recover_stale(db: Session) -> None:
             job.state = "failed"
             job.finished_at = utcnow()
             _append(job, "\nlabape: the worker running this job stopped; marked failed.\n")
-            if job.environment_id:
+            if job.environment_id and job.type in STATUS_JOBS:
                 env = db.get(Environment, job.environment_id)
                 if env is not None:
                     env.status = "failed"
@@ -605,6 +611,8 @@ def _finish(db: Session, job: Job, env: Environment | None, rc: int | None, work
             # Read-only for the VMs: the environment's status stays as it was.
             if job.state == "succeeded":
                 _collect_outputs(db, job, env, work)
+        elif job.state != "succeeded" and job.type not in STATUS_JOBS:
+            pass                                      # a failed rotation, power or account job doesn't fail the environment
         elif job.state != "succeeded":
             env.status = "failed"
             if job.type == "environment.deploy" and work is not None and vm_passwords.promote(db, env, work):
