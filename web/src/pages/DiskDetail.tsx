@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import {
-  Alert, Button, Chip, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, ToggleButton, ToggleButtonGroup, Typography,
+  Alert, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Paper, TextField, Stack, Table, TableBody, TableCell, TableHead, TableRow, ToggleButton, ToggleButtonGroup, Typography,
 } from "@mui/material";
 import { api, fmtTime } from "../api";
 import { DetailHeader, Facts } from "../components/PageParts";
@@ -30,6 +30,46 @@ const CHARTS: { key: string; title: string; unit?: string; threshold?: number; c
   { key: "media_errors", title: "Media errors", color: "#795548" },
 ];
 
+const dstr = (t: number) => new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+// A larger chart in a dialog with its own filter: the range buttons reload the history, and the two dates narrow it.
+function ChartDialog({ hostId, disk, chart, initialDays, onClose }: {
+  hostId: string; disk: string; chart: (typeof CHARTS)[number]; initialDays: number; onClose: () => void;
+}) {
+  const [days, setDays] = useState(initialDays);
+  const [samples, setSamples] = useState<Detail["samples"] | null>(null);
+  const [error, setError] = useState("");
+  const [fromD, setFromD] = useState("");
+  const [toD, setToD] = useState("");
+  useEffect(() => {
+    api.get<Detail>(`/api/hosts/${hostId}/disks/${encodeURIComponent(disk)}?days=${days}`).then((r) => { setSamples(r.samples); setError(""); }, (e) => setError(e.message));
+  }, [hostId, disk, days]);
+  const now = Date.now();
+  const from = fromD ? new Date(`${fromD}T00:00:00`).getTime() : now - days * 86400000;
+  const to = toD ? new Date(`${toD}T23:59:59`).getTime() : now;
+  const pts: ChartPoint[] = (samples ?? []).map((p) => ({ t: new Date(p.at).getTime(), v: (p.data[chart.key] as number | null | undefined) ?? null }))
+    .filter((p) => p.t >= from && p.t <= to);
+  return (
+    <Dialog open onClose={onClose} maxWidth="lg" fullWidth>
+      <DialogTitle>{chart.title}</DialogTitle>
+      <DialogContent>
+        <Stack direction="row" spacing={2} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap", mb: 2, pt: 1 }}>
+          <ToggleButtonGroup size="small" exclusive value={days} onChange={(_, v) => { if (v) { setDays(v); setFromD(""); setToD(""); } }}>
+            {RANGES.map((r) => <ToggleButton key={r.days} value={r.days}>{r.label}</ToggleButton>)}
+          </ToggleButtonGroup>
+          <TextField size="small" type="date" label="From" value={fromD} onChange={(e) => setFromD(e.target.value)} slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: dstr(now - days * 86400000), max: toD || dstr(now) } }} />
+          <TextField size="small" type="date" label="To" value={toD} onChange={(e) => setToD(e.target.value)} slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: fromD || dstr(now - days * 86400000), max: dstr(now) } }} />
+          {(fromD || toD) && <Button size="small" onClick={() => { setFromD(""); setToD(""); }}>Whole range</Button>}
+          <Typography variant="caption" color="text.secondary">{pts.length} reading{pts.length === 1 ? "" : "s"} shown</Typography>
+        </Stack>
+        {error && <Alert severity="error">{error}</Alert>}
+        <LineChart title={chart.title} points={pts} from={from} to={to} unit={chart.unit} threshold={chart.threshold} color={chart.color} W={1100} H={440} />
+      </DialogContent>
+      <DialogActions><Button onClick={onClose}>Close</Button></DialogActions>
+    </Dialog>
+  );
+}
+
 function Tree({ n, depth = 0 }: { n: Any; depth?: number }) {
   return (
     <>
@@ -50,6 +90,7 @@ export default function DiskDetail() {
   const [d, setD] = useState<Detail | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [zoom, setZoom] = useState<string | null>(null);
   const focus = useRef<HTMLDivElement | null>(null);
 
   const load = () => api.get<Detail>(`/api/hosts/${id}/disks/${encodeURIComponent(disk ?? "")}?days=${days}`).then((r) => { setD(r); setError(""); },
@@ -102,10 +143,11 @@ export default function DiskDetail() {
         {shown.map((c) => (
           <Paper key={c.key} variant="outlined" sx={{ p: 1.5, flex: "1 1 420px", outline: metric === c.key ? "2px solid" : "none", outlineColor: "warning.main" }}
             ref={metric === c.key ? focus : undefined}>
-            <LineChart title={c.title} points={series(c.key)} from={from} to={to} unit={c.unit} threshold={c.threshold} color={c.color} />
+            <LineChart title={c.title} points={series(c.key)} from={from} to={to} unit={c.unit} threshold={c.threshold} color={c.color} onClick={() => setZoom(c.key)} />
           </Paper>
         ))}
       </Stack>
+      {zoom && <ChartDialog hostId={id ?? ""} disk={disk ?? ""} chart={CHARTS.find((c) => c.key === zoom)!} initialDays={days} onClose={() => setZoom(null)} />}
       {d.changes.length > 0 && (
         <>
           <Typography variant="subtitle1">When the numbers moved</Typography>

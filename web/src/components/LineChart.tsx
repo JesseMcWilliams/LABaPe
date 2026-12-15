@@ -4,7 +4,7 @@ import { Box, Typography } from "@mui/material";
 
 export interface ChartPoint { t: number; v: number | null }
 
-const W = 640, H = 200, L = 52, R = 12, T = 12, B = 28;
+const L = 52, R = 12, T = 12, B = 28;
 const day = (t: number) => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 const niceMax = (m: number) => {
   if (m <= 1) return 1;
@@ -13,7 +13,8 @@ const niceMax = (m: number) => {
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
 };
 
-export default function LineChart({ title, points, from, to, unit = "", threshold, color = "#1976d2", format }: {
+export default function LineChart({ title, points, from, to, unit = "", threshold, color = "#1976d2", format, W = 640, H = 200, onClick }: {
+  W?: number; H?: number; onClick?: () => void;
   title: string; points: ChartPoint[]; from: number; to: number; unit?: string; threshold?: number; color?: string;
   format?: (v: number) => string;
 }) {
@@ -31,7 +32,8 @@ export default function LineChart({ title, points, from, to, unit = "", threshol
   return (
     <Box>
       <Typography variant="subtitle2">{title} <Typography component="span" variant="body2" color="text.secondary">now {fmt(last.v)}</Typography></Typography>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxWidth: W, display: "block" }} role="img" aria-label={`${title}, ${pts.length} readings`}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxWidth: W, display: "block", cursor: onClick ? "zoom-in" : undefined }} onClick={onClick}
+        role="img" aria-label={`${title}, ${pts.length} readings`}>
         {ticks.map((v) => (
           <g key={v}>
             <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="currentColor" opacity={0.12} />
