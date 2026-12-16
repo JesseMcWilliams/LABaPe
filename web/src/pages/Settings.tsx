@@ -72,7 +72,7 @@ const row = { alignItems: "flex-start", flexWrap: "wrap" } as const;
 const mb = (n: number) => `${(n / 1048576).toFixed(1)} MB`;
 
 // Sections (S3, question 162): each card belongs to one, and the page shows one at a time.
-const GROUPS = [
+export const GROUPS = [
   { key: "signin", label: "Sign-in", help: "Group search in the directory; the admin account on new Linux VMs" },
   { key: "stack", label: "Stack", help: "Maintenance, monitoring, branding, email, syslog and the collector, history" },
   { key: "backups", label: "Updates and backups", help: "Full stack backups and database backups" },
