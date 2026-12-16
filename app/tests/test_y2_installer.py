@@ -679,3 +679,26 @@ def test_forgejo_compose_and_caddy_wiring():
         assert "labape-forgejo:3000" in (root / "caddy" / name).read_text(encoding="utf-8")
     assert "LABAPE_FORGEJO_HOSTNAME" in (root / "caddy" / "web-tls.sh").read_text(encoding="utf-8")   # the certificate's SANs
     assert "labape-forgejo" in S.LOGGED_SERVICES
+
+
+import subprocess  # noqa: E402
+
+
+def test_smart_tests_tell_an_nvme_host_with_an_old_smartctl_what_to_do(tmp_path, monkeypatch):
+    c, ran = _smart_ctx(tmp_path, monkeypatch, "DEVICESCAN -a -m root\n")
+    monkeypatch.setattr(S, "nvme_present", lambda: True)
+    monkeypatch.setattr(S, "smartctl_version", lambda ctx: (7, 3))
+    monkeypatch.setattr(S, "os_release", lambda path="/etc/os-release": {"ID": "debian", "VERSION_CODENAME": "bookworm"})
+    c.a.add({"SmartctlBackports": False})
+    status, msg = S.prereq_smart_tests(c)
+    assert status == S.DONE and "set SmartctlBackports=true" in msg and not any(r[:1] == ["apt-get"] for r in ran)
+    c.a.add({"SmartctlBackports": True}, overwrite=True)
+    monkeypatch.setattr(S, "backports_configured", lambda: True)
+    c.r.run = lambda cmd, **kw: (ran.append(cmd), subprocess.CompletedProcess(cmd, 0, "", ""))[1]
+    ran.clear()
+    msg = S.smartctl_nvme_note(c)
+    installs = [r for r in ran if r[:2] == ["apt-get", "install"]]
+    assert installs and "bookworm-backports" in installs[0] and "Dpkg::Options::=--force-confold" in installs[0]
+    assert "updated from bookworm-backports" in msg
+    monkeypatch.setattr(S, "smartctl_version", lambda ctx: (7, 4))
+    assert S.smartctl_nvme_note(c) == ""

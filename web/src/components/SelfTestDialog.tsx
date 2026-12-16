@@ -20,7 +20,7 @@ export interface SelfTestHost {
   policy: Schedule & { mode: "default" | "custom" | "off"; skip: string[] };
   next: { short: string | null; long: string | null };
   smartd: { conf: string; active: boolean; tz: string; now: string; described: string } | null;
-  drives: Drive[]; override: { warn?: boolean | null };
+  drives: Drive[]; override: { warn?: boolean | null; nvme_backports?: boolean };
 }
 
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -51,6 +51,7 @@ export default function SelfTestDialog({ host, def, following, onClose, onSaved 
   const [s, setS] = useState<Schedule>({ ...start });
   const [skip, setSkip] = useState<string[]>(host?.policy.skip ?? []);
   const [warn, setWarn] = useState<Warn>(host?.override.warn == null ? "default" : host.override.warn ? "yes" : "no");
+  const [nvmeBp, setNvmeBp] = useState<boolean>(host?.override.nvme_backports ?? false);
   const [error, setError] = useState("");
   const set = (p: Partial<Schedule>) => setS({ ...s, ...p });
   const showSchedule = host ? mode === "custom" : s.run;
@@ -71,7 +72,7 @@ export default function SelfTestDialog({ host, def, following, onClose, onSaved 
         onSaved(r.queued.length ? `Saved; applying on ${r.queued.join(", ")}.` : "Saved.");
       } else {
         const r = await api.put<{ queued: boolean; note: string }>(`/api/admin/selftests/hosts/${host.id}`, {
-          mode, ...s, skip, warn: warn === "default" ? null : warn === "yes",
+          mode, ...s, skip, warn: warn === "default" ? null : warn === "yes", nvme_backports: nvmeBp,
         });
         onSaved(r.queued ? `Saved; applying on ${host.name}.` : r.note);
       }
@@ -130,6 +131,16 @@ export default function SelfTestDialog({ host, def, following, onClose, onSaved 
               <Typography variant="caption" color="text.secondary">
                 For a drive smartd cannot test (behind a hardware RAID controller, or a USB bridge). It stays monitored for health and temperature.
                 Left-out drives get no &quot;never tested&quot; warning.
+              </Typography>
+            </>
+          )}
+          {host && host.drives.some((d) => d.device.includes("nvme")) && (
+            <>
+              <FormControlLabel label="Install smartmontools 7.4 from Debian backports (Debian 12) so NVMe drives can be self-tested"
+                control={<Checkbox checked={nvmeBp} onChange={(e) => setNvmeBp(e.target.checked)} />} />
+              <Typography variant="caption" color="text.secondary">
+                Debian 12 ships smartmontools 7.3, which cannot run or read an NVMe drive&apos;s self-tests. Applying changes the host&apos;s package sources;
+                its smartd.conf is kept as it is.
               </Typography>
             </>
           )}

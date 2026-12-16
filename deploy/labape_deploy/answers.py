@@ -135,6 +135,8 @@ ANSWERS: dict[str, Answer] = {a.name: a for a in [
            default="S/../../7/02|L/../01/./03", ask=False, optional=True),
     Answer("SmartSkip", "Drives smartd leaves out of the self-tests, comma separated (e.g. /dev/sdb)",
            default="", ask=False, optional=True),
+    Answer("SmartctlBackports", "Debian 12 with an NVMe drive: install smartmontools 7.4 from bookworm-backports (7.3 can't self-test NVMe)?",
+           kind="bool", default=False, ask=False, optional=True),
     Answer("ContainerRuntime", "Container runtime", kind="choice", choices=("docker", "podman"), default="docker"),
     # Services the web interface's stack runs (question 140): each defaults to yes. OpenBao is
     # always installed (the update agent's login and the boot-time unseal use it).

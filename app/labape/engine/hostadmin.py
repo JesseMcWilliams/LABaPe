@@ -359,7 +359,16 @@ if out["available"]:
             if key and key not in tests:
                 st = t.get("status") or {}
                 tests[key] = {"hours": t.get("lifetime_hours"), "passed": st.get("passed"), "status": st.get("string", "")}
-        out["disks"].append({**({"tests": tests} if "ata_smart_self_test_log" in j else {}),"device": d["name"], "model": j.get("model_name", ""), "serial": j.get("serial_number", ""),
+        for t in ((j.get("nvme_self_test_log") or {}).get("table") or []):     # smartctl 7.4+: NVMe's log, newest first
+            code = (t.get("self_test_code") or {}).get("string", "")
+            key = "short" if code.startswith("Short") else "long" if code.startswith("Extended") else ""
+            if key and key not in tests:
+                res = t.get("self_test_result") or {}
+                tests[key] = {"hours": t.get("power_on_hours"), "passed": res.get("value") == 0 if "value" in res else None,
+                              "status": res.get("string", "")}
+        ver = ".".join(str(x) for x in (j.get("smartctl") or {}).get("version") or [])
+        out["disks"].append({**({"tests": tests} if "ata_smart_self_test_log" in j or "nvme_self_test_log" in j else {}),
+                             "smartctl": ver, "device": d["name"], "model": j.get("model_name", ""), "serial": j.get("serial_number", ""),
                              "passed": j.get("smart_status", {}).get("passed"),
                              "smart_support": (j.get("smart_support") or {}).get("available"),
                              "temperature": j.get("temperature", {}).get("current"),

@@ -58,3 +58,29 @@ def test_the_smart_read_keeps_the_newest_short_and_long_test(monkeypatch):
     assert d["tests"] == {"short": {"hours": 61300, "passed": True, "status": "Completed without error"},
                           "long": {"hours": 61000, "passed": False, "status": "Completed: read failure"}}
     assert "tests" not in _run_smart(monkeypatch, {k: v for k, v in JSON.items() if k != "ata_smart_self_test_log"})   # NVMe: no such log
+
+
+NVME = {"smartctl": {"version": [7, 4]}, "device": {"protocol": "NVMe"},
+        "nvme_self_test_log": {"table": [{"self_test_code": {"value": 1, "string": "Short"},
+                                          "self_test_result": {"value": 0, "string": "Completed without error"}, "power_on_hours": 274},
+                                         {"self_test_code": {"value": 2, "string": "Extended"},
+                                          "self_test_result": {"value": 7, "string": "Failed"}, "power_on_hours": 200}]}}
+
+
+def test_the_smart_read_takes_an_nvme_drives_self_tests_from_smartctl_7_4(monkeypatch):
+    d = _run_smart(monkeypatch, NVME)
+    assert d["tests"] == {"short": {"hours": 274, "passed": True, "status": "Completed without error"},
+                          "long": {"hours": 200, "passed": False, "status": "Failed"}}
+    assert d["smartctl"] == "7.4"
+    old = _run_smart(monkeypatch, {"smartctl": {"version": [7, 3]}, "device": {"protocol": "NVMe"}})
+    assert "tests" not in old and old["smartctl"] == "7.3"
+
+
+def test_an_nvme_drive_with_an_old_smartctl_says_why_it_is_never_tested():
+    nv = disk(device="/dev/nvme0", interface="NVMe", smartctl="7.3")
+    w = hostadmin.selftest_warnings(nv)
+    assert [(x["level"], x["disk"]) for x in w] == [("warning", "/dev/nvme0")] and "smartctl 7.3 can't run" in w[0]["message"]
+    assert hostadmin.selftest_warnings(disk(device="/dev/nvme0", interface="NVMe", smartctl="7.4")) == []
+    assert hostadmin.selftest_warnings(disk(device="/dev/nvme0", interface="NVMe")) == []            # version unknown: says nothing
+    assert hostadmin.selftest_warnings(nv, None, {"skip": ["/dev/nvme0"]}) == []
+    assert hostadmin.selftest_warnings(nv, None, {"warn": False}) == []
