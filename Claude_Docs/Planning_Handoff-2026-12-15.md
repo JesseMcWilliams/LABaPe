@@ -6,7 +6,7 @@
 
 **Latest release:** v0.8.5 (2026-12-15)
 
-`main` is ahead of v0.8.4 by the work below; the CHANGELOG's `[Unreleased]` lists it. pytest on SQLite: **776 passed, 4 skipped** (about 9 minutes).
+v0.8.5 contains everything in the table below. **After it (PR #330, branch `2026-12-16-catch-up-whatsnew`, not released: the user said no release yet)** the CHANGELOG's `[Unreleased]` lists: per-stack syslog forwarding files, Set up Forgejo on Admin -> Forgejo, the Web proxy page's first automatic read, a dashboard temperature chart (one line per KVM host), and the update catch-up with Admin -> What's new (§1.1). pytest on SQLite: **789 passed, 4 skipped** (about 9 minutes). Migration **0047** (`notification_rules.send_whatsnew`) is the only new one.
 
 | PR | What |
 |---|---|
@@ -28,6 +28,18 @@
 
 Migrations: **0046** (`kvm_hosts.alert_mail`, design §93). New agent actions: `forgejo` (`oidc`, `reset-admin`, `mirror`, `envrepo`, `runner`), `webproxy`, `dns` and `mail` (`listen`).
 
+### 1.1 The 2026-12-16 session (after v0.8.5)
+
+| Item | What |
+|---|---|
+| Release | v0.8.5 cut with `tools/helpers/release.sh 0.8.5` after the guide sections (Admin guide §24 Forgejo, §25 Web proxy, §26 DNS, apply host setup, alert mail server, ACME, drive charts, Admin search). It needs a Python env with `app` installed plus `requests` and `pywinrm` (`PYTHON=<venv>/Scripts/python.exe`) and `LABAPE_LAB_SSH`/`LABAPE_LAB_KEY` from `Live-Testing.local.md`; `requests` is missing from `app/pyproject.toml` (worth adding) |
+| Syslog | The Pi is registered in two stacks (the Director's and OZ's); both wrote the same rsyslog file, so the last one won and the Director got none of its host's logs. Files and certificate folders are now per stack (`90-labape-forward-<web name>.conf`, `labape-tls-<web name>`); an older untagged file is replaced only when it points at the same collector. OZ's side is applied to the Pi; **the Director's own forwarding isn't: after it runs this release, turn forwarding off and on for its own host** |
+| Update catch-up (design §94, plan [Planning_Upgrade-Catch-Up.md](Planning_Upgrade-Catch-Up.md)) | `container/post-update.sh run` after every update (steps `agent`, `forgejo`); `post-update.sh bridge` from `stores.sh unseal` replaces an agent that predates it and queues a `post_update` request. **Never run through a truly old agent**: the Director's agent was replaced by hand on 2026-12-16 (it was the October copy: the Dec-15 "reinstall" hadn't taken). Updates no longer start Forgejo; they leave a note. Questions 249-252 answered |
+| What's new | Admin -> What's new, a dashboard banner, notes in `update/whatsnew.json`, a per-rule notification switch |
+| Forgejo | `POST /api/admin/forgejo/deploy {hostname}` and a form on Admin -> Forgejo when it isn't set up; the agent's `forgejo ensure NAME`. The Director's Forgejo containers run with no name (compose started them) |
+| Web proxy | The page asks the agent to read Caddy when it has never been read (the Director showed an empty list) |
+| Dashboard | `GET /api/dashboard/temperatures`, one chart of the hottest sensor per host (24 h, 3 d, 7 d) |
+
 ## 2. How much of it has been seen
 
 | Thing | Checked how |
@@ -38,11 +50,12 @@ Migrations: **0046** (`kvm_hosts.alert_mail`, design §93). New agent actions: `
 
 ## 3. What's left (in order)
 
+00. **The queue now:** merge PR #330; **release v0.8.6** when the user says so (the Director only gets the syslog and Forgejo fixes then; after its update check that What's new shows the notes, that the agent hash matches, that the Web proxy lists Caddy's sites, and toggle the Director's own host's log forwarding); then the small items in 1; then U1 below.
 0. **Added 2026-12-16** (all merged): drive chart dialog (#324), DNS names guide §23 (#325), admin search box and chart hover readout (#326), the users' email plan (#327). **Next feature:** users' email, [Planning_User-Email.md](Planning_User-Email.md): U1 default internal domain and editable address, U2 pass-through forward switch, U3 forward-to address, U4 Authentik sends through Mailpit, M2 a mailbox server (Stalwart is the leading candidate). Questions 245-248 are open (next number 249). Done by hand: adm.jesse added to `forgejo-users` and `forgejo-admins` in OZ's Authentik. The UDM's DNS menu path isn't known; §23 says to search for "DNS". The new pages (chart dialog, hover, admin search) were looked at by the user on OZ; the Forgejo, Web proxy and Source pages still weren't.
-1. **Next, small:** the dashboard's heartbeat warnings for garagepc and pi1 should clear after the next daily heartbeat (confirm); the Director's Fix and the garagepc folder check, the half-made `Single1` VM on garagepc, the self-test pages and NVMe self-tests on the Pi, the new pages in a browser (the user's); the next update on the Director is the first real test of the agent's self-refresh and of the entrypoint's folder hand-over.
+1. **Next, small:** checked 2026-12-16: the heartbeat warnings have cleared; the Director updated to v0.8.5 and runs as the service user with its folders handed over. Still open: the Director's Fix button and the garagepc folder check, the half-made `Single1` VM on garagepc (shut off, disk attached; the user decides), the Pi's NVMe has no self-test entries (none has run) and its self-test pages weren't looked at, and the Forgejo, Web proxy, Source, temperature and What's new pages in a browser (the user's). Open alerts: kvm1 SMART self-test ages (scheduled, drives asleep), unused container images on kvm1 (72 GB) and pi1 (56 GB), kvm1 sdd's 77 reallocated sectors.
 2. **Internal DNS gaps:** DHCP VMs' addresses, a monitoring row ([Planning_Internal-DNS.md](Planning_Internal-DNS.md)).
 3. **Forgejo, remaining:** pulling environment content (Ansible roles, catalog overrides) from a repository into a deploy (§90 "not built"); container CI jobs; Quadlet units; rotating the OIDC secret from the Secrets page; the backup and restore drill.
-4. **Release (2026-12-16):** the user guide sections for Forgejo (§24), the Web proxy (§25), the DNS resolver (§26), apply host setup, the alert mail server, ACME, the drive charts and the Admin search are written in `Web-Interface-Admin.md`, and their backlog lines removed (only the Hyper-V WSL guides line is left). Release next with `tools/helpers/release.sh` (needs `deploy-web.sh` from clean `main` first for the SBOM). After it: the small items in item 1, then U1.
+4. **Release:** v0.8.5 is out (F1-F5, DNS, rotation fixes and their guide sections). For the next one the backlog has the temperature chart, What's new and the catch-up (Admin guide §9), Set up Forgejo and the per-stack forwarding files.
 5. Everything still open in [Planning_Handoff-2026-11-12.md](Planning_Handoff-2026-11-12.md) §3.
 
 ## 4. Lab state
@@ -67,3 +80,7 @@ Migrations: **0046** (`kvm_hosts.alert_mail`, design §93). New agent actions: `
 8. A VM made by the `null_resource` script isn't recreated just because its files are gone: delete the domain and disk, `tofu taint` it from the worker (set `PG_CONN_STR` from `$LABAPE_TOFU_PG_CONN_FILE`, workspace `lab2`), then redeploy.
 9. The API container has no libvirt socket; anything using virsh must run as a worker job.
 10. Forgejo CLI needs the data owner: `forgejo admin ...` runs as the service user inside its container; access tokens are rows in the `forgejo` database (`access_token`), deleted by name when a job ends.
+11. **The agent that runs an update is the installed one, not the release's.** Anything new in the agent reaches a stack only after the update that installs it, so new host-side work goes in `container/post-update.sh` (the release's own script) and the agent just calls it.
+12. **Anything LABaPe writes to a host under a fixed name is shared by every stack that manages the host** (the syslog forwarding was; the `Prereq.*` mail and SMART steps still are: the last stack's setting wins).
+13. **Git Bash rewrites a leading-slash argument** (`/admin/forgejo`) passed to a Windows program: tests that run shell scripts with such arguments see `C:/Program Files/Git/...`. Pass paths without the leading slash.
+14. The Pi has 8 GB, so Forgejo fits there; its unconfigured containers started because Compose starts everything not parked, not because anything chose to.
