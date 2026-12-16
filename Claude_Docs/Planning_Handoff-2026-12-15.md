@@ -40,6 +40,14 @@ Migrations: **0046** (`kvm_hosts.alert_mail`, design §93). New agent actions: `
 | Web proxy | The page asks the agent to read Caddy when it has never been read (the Director showed an empty list) |
 | Dashboard | `GET /api/dashboard/temperatures`, one chart of the hottest sensor per host (24 h, 3 d, 7 d) |
 
+### 1.2 Later on 2026-12-16 (PR #331, merged; OZ redeployed from clean `main`, `v0.8.5-5-gec98d75`)
+
+| Item | What |
+|---|---|
+| NVMe self-tests | smartmontools before 7.4 can't run or read NVMe self-tests (Debian 12 has 7.3), so the Pi's NVMe never had one. The collector reads `nvme_self_test_log` and each drive's `smartctl` version; `disk_warnings` warns for an NVMe drive on an older smartctl; `Prereq.SmartTests` installs 7.4 from bookworm-backports (`-o Dpkg::Options::=--force-confold`, or dpkg stops at the `smartd.conf` prompt) when the answer `SmartctlBackports` is true, which is a per-host checkbox in the Self-tests dialog (`nvme_backports` in the host override). Done by hand on the Pi; its short test passed. Troubleshooting log has the entry |
+| Lab clean-up | `Single1` (garagepc) and its 40 GB disk deleted; `docker image prune` and `builder prune` on kvm1 (build cache 78 GB) and pi1; tagged images such as `labape:previous` kept |
+| Tooling | `tools/helpers/lab-live.sh host_exec.sh <host id> '<cmd>'` runs a command on any registered host through OZ's worker (use `sudo -n docker ...`); `lab-live.sh show_api.py` needs a big max-chars for a drive's history. Tests need a venv (`python -m venv`, `pip install -e app pytest requests pywinrm`); the full suite: 793 passed, 4 skipped |
+
 ## 2. How much of it has been seen
 
 | Thing | Checked how |
