@@ -26,6 +26,7 @@ This guide is for LABaPe admins (the `admin` role, `labape-admins` by default). 
 20. [Console access and the MCP server for AIs and scripts](#20-console-access-and-the-mcp-server-for-ais-and-scripts)
 21. [The platform CA and certificates](#21-the-platform-ca-and-certificates)
 22. [Users](#22-users)
+23. [DNS names to create](#23-dns-names-to-create)
 
 ## 1. Installing
 
@@ -567,3 +568,30 @@ Then tick **The CA applies extra attributes** on the CA tab and save. LABaPe che
 - An account that is deactivated or removed in Authentik is disabled here by itself within 15 minutes, with its personal tokens revoked (the worker asks Authentik through the Directory settings' API token, whose role must be able to view users: [§6](#6-settings)). A sign-in clears a mark the check made, never one an admin made. When Authentik cannot be asked, nothing changes.
 - **Role bindings and sharing are tied to the account.** A grant or binding made for a username is tied to that account's provider and stable id at its next sign-in, so a name later given to a different account picks up nothing. Quotas still match by name.
 - The web server sends HSTS, `X-Content-Type-Options`, `Referrer-Policy` and a `frame-ancestors 'self'` policy.
+
+## 23. DNS names to create
+
+LABaPe doesn't change your network's DNS. A name only works once something on the network answers for it: your router (for example a UniFi Dream Machine's local DNS records), your DNS server, or the stack's own resolver ([Admin -> DNS](#dns-resolver) below). Create these, each pointing at the **stack host's address**:
+
+| Name | Needed for | Required? |
+|---|---|---|
+| The stack's web name (the hostname given at install, such as `labape.example.lan`) | The web interface and API, and everything that lives behind it or beside it on another port: Mailpit (`/mail/`), the platform CA (port 9444), Authentik (port 9445), OpenBao (port 8200), and sign-in | **Yes.** Sign-in, the certificates and the links in alert emails all use this name |
+| Each name in `LABAPE_ALT_NAMES` (the short name, other aliases) | Opening the stack by another name; the web certificate carries them | Only those you use |
+| `git.<web name>` (or the name in `LABAPE_FORGEJO_HOSTNAME`) | Forgejo: the web page, git over HTTPS, and git over SSH on port 2222 | Yes, when Forgejo is on (it is by default) |
+| Each site you add under Admin -> Web proxy | That site's page | Yes, one per site |
+| The stack host itself (its own name) | SSH, and KVM hosts and the Director reaching each other by name | Recommended |
+| Each KVM host's name | LABaPe connects to a KVM host by the name or address you gave when adding it | Only if you used a name |
+
+What does **not** need an entry: the syslog collector (ports 514 and 6514) and the mail port (1025) are reached by the stack host's address or its web name; VMs get their own names from the stack's resolver ([DNS resolver](#dns-resolver)) or from their domain's DNS.
+
+Windows sign-on (Kerberos) needs the stack's **full** name, with a matching record ([§19](#19-windows-sign-on-and-the-stacks-names)).
+
+**Environment VMs.** A VM on an Active Directory domain registers itself in that domain's DNS. VMs on an environment without AD DNS are named `vm.environment.domain` by the stack's resolver, and only if clients use that resolver. A VM that takes its address from DHCP isn't named until the address is known.
+
+**Where to put them.**
+1. *Your router or DNS server:* add an A record per name above, all with the stack host's address. On a UniFi Dream Machine, use its local DNS records if your Network version has them (the menu is under Settings, Routing or Policy Table, depending on the version). If yours can't hold enough records, use the next option.
+2. *The stack's resolver* (Admin -> DNS): it already answers the stack's names, the Web proxy's sites and the VMs. Point your DHCP scope's DNS server (or the router's DNS) at the stack's address so clients ask it; it passes everything else to the upstream you set. The page shows the exact address and the forwarders to set. Keep a second DNS server in the scope, so the LAN still resolves outside names when the stack is down.
+3. *Hosts file:* for a single computer, add the same names to its hosts file.
+
+<a id="dns-resolver"></a>
+**The stack's resolver in short.** Admin -> DNS lists every name it answers and where each came from (the stack, the Web proxy, an environment, or a record you added by hand), and takes manual records for anything else.
