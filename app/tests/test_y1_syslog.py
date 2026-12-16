@@ -138,7 +138,7 @@ def test_host_log_forwarding(client, monkeypatch):
     assert a["enable"] and 'target="172.21.20.11"' in a["conf"] and "x509/certvalid" in a["conf"]
     assert "BEGIN PRIVATE KEY" in a["key"] and "root" in a["root"]
     assert client.post("/api/hosts/1/log-forwarding", json={"enabled": False}).json()["log_forward"] is False
-    assert seen[-1] == {"enable": False}
+    assert seen[-1]["enable"] is False and seen[-1]["tag"]
     assert client.get("/api/admin/audit?action=host.log_forwarding").json()
     assert 'StreamDriverPermittedPeers="syslog.lab"' in hostadmin.forward_conf("syslog.lab", "kvm2")
 

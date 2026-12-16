@@ -2,3 +2,6 @@
 
 User-visible changes not yet covered in `User_Docs/`. One line each; remove a line once a user doc covers it.
 - Hyper-V removal: the WSL install guides (`Install-OpenTofu-WSL.md`, `Install-Ansible-WSL.md`) are still a Hyper-V walkthrough under a banner saying so; retire or rewrite them for a libvirt control machine.
+- Set up Forgejo from Admin -> Forgejo on a stack without it (Admin guide §24), and the per-stack syslog forwarding files on a host two stacks manage (§17 or host log forwarding).
+- Dashboard temperature chart (Web-Interface-Guide, the dashboard).
+- Admin -> What's new, the dashboard banner, the notification rule switch, and what the update's catch-up does (design §94): Admin guide §9 (Updating).

@@ -160,6 +160,22 @@ def dashboard(db: Session = Depends(get_db), p: Principal = Depends(current_prin
     }
 
 
+@router.get("/temperatures")
+def temperatures(hours: int = 24, db: Session = Depends(get_db), p: Principal = Depends(current_principal)):
+    """One line per KVM host the caller may see: its hottest sensor at each 5-minute reading (host_metrics keeps
+    seven days). Hosts that report no temperature are left out; `t` is the union of the hosts' reading times."""
+    from ..engine import hostadmin
+    hours = max(1, min(hours, 168))
+    out = []
+    for h in visible_hosts(db, p):
+        if not h.enabled:
+            continue
+        s = hostadmin.series(db, h, hours)
+        if any(v is not None for v in s["temp_max_c"]):
+            out.append({"id": h.id, "name": h.name, "t": s["t"], "c": s["temp_max_c"]})
+    return {"hours": hours, "hosts": out}
+
+
 # --- platform health for admins ------------------------------------------------------
 
 _cache: dict[str, tuple[float, object]] = {}

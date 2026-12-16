@@ -52,8 +52,9 @@ def test_status_shows_what_the_agent_last_set(client, agent):
 def test_the_agent_refreshes_itself_after_an_update():
     text = (ROOT / "deploy" / "update-agent" / "labape-update.sh").read_text(encoding="utf-8")
     tail = text[text.index("wait_healthy \"$HEALTH_SECONDS\"; then"):]
-    assert tail.index("libexec/labape-update.sh") < tail.index("status succeeded done")
-    assert '$mine.new" && mv -f' in tail
+    assert tail.index("post-update.sh") < tail.index("status succeeded done")           # the catch-up installs the agent (design 94)
+    script = (ROOT / "container" / "post-update.sh").read_text(encoding="utf-8")
+    assert '$MINE.new" && mv -f' in script
 
 
 def test_the_agent_has_the_action():

@@ -14,8 +14,8 @@
 #
 #   ctl.sh ensure [NAME]   set Forgejo up on a stack that has none yet: the name (git.<domain of the web name> unless
 #                       given), its certificate name, the container, the break-glass account and sign-in
-#   ctl.sh post-update  what the update agent runs after an update: `ensure` when no name is set yet and the host
-#                       can carry it (a name derivable from the web name, at least 2 GB of memory), else nothing
+#   ctl.sh post-update  nothing: an update never sets Forgejo up by itself (container/post-update.sh leaves a note for
+#                       Admin -> What's new, and Admin -> Forgejo -> Set up Forgejo runs `ensure`)
 #
 # The client secret and the passwords live in the platform store (OpenBao by default) and pass through pipes and
 # the environment by name only: never a command line on the host. One line on success is the last thing printed.
@@ -223,7 +223,7 @@ ensure() {
 case "${1:-}" in
   ensure) shift; ensure "$@" ;;
   post-update)
-    if [ -n "$(envget LABAPE_FORGEJO_HOSTNAME)" ]; then say "already set up"; else ensure; fi ;;
+    say "nothing to do: an update never sets Forgejo up by itself (Admin -> Forgejo -> Set up Forgejo does)" ;;
   oidc) oidc ;;
   mirror) shift; mirror "$@" ;;
   envrepo) envrepo ;;

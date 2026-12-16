@@ -16,6 +16,7 @@ import NotificationsActiveIcon from "@mui/icons-material/NotificationsActive";
 import PeopleIcon from "@mui/icons-material/People";
 import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import CallSplitIcon from "@mui/icons-material/CallSplit";
+import NewReleasesIcon from "@mui/icons-material/NewReleases";
 import AltRouteIcon from "@mui/icons-material/AltRoute";
 import { hasRole, useAuth } from "../App";
 import { GROUPS } from "./Settings";
@@ -27,6 +28,7 @@ export const ADMIN_PAGES = [
   { path: "quotas", label: "Quotas", icon: <SpeedIcon />, help: "Limits on what each user's environments may use" },
   { path: "settings", label: "Settings", icon: <SettingsIcon />, help: "Branding, files, backups, history, syslog, email, directory, stores" },
   { path: "mail", label: "Mail", icon: <MailOutlineIcon />, help: "The stack's mail server (Mailpit): what it caught, and forwarding to real inboxes" },
+  { path: "whatsnew", label: "What's new", icon: <NewReleasesIcon />, help: "Release notes since you last looked, and what the last update did or left for you to do" },
   { path: "forgejo", label: "Forgejo", icon: <CallSplitIcon />, help: "Git hosting in the stack: its address, sign-in through the stack's provider, the break-glass account" },
   { path: "dns", label: "DNS", icon: <AltRouteIcon />, help: "The stack's own resolver: the names it answers, where it listens, manual records" },
   { path: "webproxy", label: "Web proxy", icon: <AltRouteIcon />, help: "What Caddy serves in front of the stack, and extra sites behind its certificate" },
@@ -45,7 +47,7 @@ const AUDITOR_PAGES = ["audit", "sessions", "links"];
 const PAGE_WORDS: Record<string, string> = {
   hosts: "libvirt kvm hypervisor server drives disks smart pools ssh", networks: "vlan bridge subnet cidr dhcp gateway",
   users: "accounts tokens sessions disable", settings: "configuration options", mail: "smtp mailpit email inbox relay",
-  forgejo: "git repository mirror runner ci oidc", dns: "resolver coredns names records forwarder hostname",
+  whatsnew: "update upgrade release changelog notes version agent", forgejo: "git repository mirror runner ci oidc", dns: "resolver coredns names records forwarder hostname",
   webproxy: "caddy sites certificate port listening https reverse proxy", notifications: "alerts webhook ntfy teams slack rules",
   selftests: "smart disk drive health nvme", secrets: "password vault openbao conjur rotation keys store",
   audit: "log history events", errors: "refused failed", sessions: "ssh rdp remote recordings console", links: "director federation peer stacks",

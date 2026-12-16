@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from .. import forgejo
@@ -28,14 +29,31 @@ def reveal(request: Request, db: Session = Depends(get_db), p: Principal = Depen
     return {"username": forgejo.ADMIN_USER, "password": value}
 
 
-def _queue(op: str, audit_action: str, request: Request, db: Session, p: Principal) -> dict:
+def _queue(op: str, audit_action: str, request: Request, db: Session, p: Principal, **extra) -> dict:
     try:
-        req = forgejo.queue(op, p.username)
+        req = forgejo.queue(op, p.username, **extra)
     except forgejo.ForgejoError as exc:
         raise FieldError("agent", str(exc), status_code=409) from exc
     audit(db, p.username, audit_action, object_type="forgejo", object_id=op, detail={"request": req["id"]},
           source_ip=client_ip(request))
     return {"queued": True, "request": req["id"]}
+
+
+class DeployIn(BaseModel):
+    hostname: str
+
+
+@router.post("/deploy")
+def deploy(body: DeployIn, request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_roles("admin"))):
+    """Set Forgejo up on a stack that has none (the update agent runs `ctl.sh ensure <name>`: the name joins the web
+    certificate, the containers start, the break-glass account and the sign-in are made)."""
+    if forgejo.hostname():
+        raise FieldError("hostname", "Forgejo is already set up on this stack.", status_code=409)
+    try:
+        name = forgejo.check_name(body.hostname)
+    except forgejo.ForgejoError as exc:
+        raise FieldError("hostname", str(exc), status_code=422) from exc
+    return _queue("ensure", "forgejo.deploy", request, db, p, name=name)
 
 
 @router.post("/break-glass/reset")

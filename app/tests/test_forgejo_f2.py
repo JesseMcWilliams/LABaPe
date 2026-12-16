@@ -78,7 +78,7 @@ def test_ctl_agent_and_installer_wiring():
     assert "\r" not in ctl and "\r" not in agent
     # the secrets never ride on a host command line: by name (-e) or on stdin
     assert "-e FJ_SECRET" in ctl and "forgejo-secret get oidc_secret --create" in ctl and "store_put admin_password" in ctl
-    assert '"$ACTION" = forgejo' in agent and "forgejo/ctl.sh" in agent and "oidc|reset-admin|mirror|envrepo|runner" in agent
+    assert '"$ACTION" = forgejo' in agent and "forgejo/ctl.sh" in agent and "oidc|reset-admin|mirror|envrepo|runner|ensure" in agent
     assert "ctl, \"admin-store\"" in steps and "ctl, \"oidc\"" in steps
     assert "SSO_ACCESS_GROUPS" in sso and "PolicyBinding" in sso
     cf = (ROOT / "container" / "compose.yaml").read_text(encoding="utf-8")
@@ -135,7 +135,7 @@ def test_backup_restore_update_and_mail_cover_forgejo():
     cf = (ROOT / "container" / "compose.yaml").read_text(encoding="utf-8")
     assert "forgejo.dump" in backup and "labape-forgejo labape-forgejo-config labape-forgejo-conf" in backup
     assert "forgejo.dump" in restore and "labape-forgejo-conf" in restore and restore.index("forgejo.dump") < restore.index("syslog.dump")
-    assert "forgejo-pre-update.dump" in agent and 'ctl.sh" post-update' in agent
+    assert "forgejo-pre-update.dump" in agent and 'post-update.sh" run' in agent
     assert "post-update)" in ctl and "under 2 GB" in ctl and "ensure()" in ctl
     assert "FORGEJO__mailer__SMTP_ADDR: labape-mailpit" in cf
     assert (ROOT / "web" / "src" / "pages" / "Forgejo.tsx").is_file()
@@ -183,18 +183,18 @@ def _run_ctl(tmp_path, args, env, **kw):
     return r, calls.read_text(), (c / ".env").read_text()
 
 
-def test_post_update_derives_a_name_only_where_it_can(tmp_path):
-    r, calls, env = _run_ctl(tmp_path / "a", ["post-update"], "LABAPE_HOSTNAME=labape.jlm.abq\nLABAPE_CADDYFILE=Caddyfile.names\n")
+def test_ensure_derives_a_name_only_where_it_can(tmp_path):
+    r, calls, env = _run_ctl(tmp_path / "a", ["ensure"], "LABAPE_HOSTNAME=labape.jlm.abq\nLABAPE_CADDYFILE=Caddyfile.names\n")
     assert r.returncode == 0, r.stderr
     assert "LABAPE_FORGEJO_HOSTNAME=git.jlm.abq" in env and "LABAPE_FORGEJO_SSH_PORT=2222" in env
     assert "web-tls renew" in calls and "up -d labape-api caddy labape-forgejo-init labape-forgejo" in calls
-    r, calls, env = _run_ctl(tmp_path / "b", ["post-update"], "LABAPE_HOSTNAME=172.21.20.11\n")           # an address: no domain
+    r, calls, env = _run_ctl(tmp_path / "b", ["ensure"], "LABAPE_HOSTNAME=172.21.20.11\n")           # an address: no domain
     assert "no domain" in r.stdout and "LABAPE_FORGEJO_HOSTNAME" not in env and "up -d" not in calls
-    r, calls, env = _run_ctl(tmp_path / "c", ["post-update"], "LABAPE_HOSTNAME=labape.jlm.abq\n", meminfo_mb=1024)   # a small host
+    r, calls, env = _run_ctl(tmp_path / "c", ["ensure"], "LABAPE_HOSTNAME=labape.jlm.abq\n", meminfo_mb=1024)   # a small host
     assert "under 2 GB" in r.stdout and "LABAPE_FORGEJO_HOSTNAME" not in env and "up -d" not in calls
-    r, calls, env = _run_ctl(tmp_path / "d", ["post-update"], "LABAPE_HOSTNAME=labape.jlm.abq\nLABAPE_FORGEJO_HOSTNAME=labgit.jlm.abq\n")
-    assert "already set up" in r.stdout and "up -d" not in calls                                          # nothing touched
-    r, calls, env = _run_ctl(tmp_path / "e", ["post-update"], "LABAPE_HOSTNAME=labape.jlm.abq\n", services="labape-api")
+    r, calls, env = _run_ctl(tmp_path / "d", ["post-update"], "LABAPE_HOSTNAME=labape.jlm.abq\n")
+    assert "nothing to do" in r.stdout and "LABAPE_FORGEJO_HOSTNAME" not in env and "up -d" not in calls   # an update never sets it up
+    r, calls, env = _run_ctl(tmp_path / "e", ["ensure"], "LABAPE_HOSTNAME=labape.jlm.abq\n", services="labape-api")
     assert "isn't part of this stack" in r.stdout and "LABAPE_FORGEJO_HOSTNAME" not in env                # parked by the installer
 
 
@@ -205,3 +205,20 @@ def test_mirror_is_queued_and_the_script_guards_its_input(client, agent):
     ctl = (ROOT / "container" / "forgejo" / "ctl.sh").read_text(encoding="utf-8")
     assert "https?://[^@[:space:]]+" in ctl                     # no credentials in the address, https or http only
     assert "-e FJ_TOKEN" in ctl and "drop_token" in ctl and 'mirror_interval\\":\\"8h0m0s' in ctl
+
+
+def test_forgejo_can_be_set_up_from_the_admin_page(client, agent, monkeypatch):
+    _admin_session(client)
+    assert client.post("/api/admin/forgejo/deploy", json={"hostname": "git.other.test"}).status_code == 409   # already set up
+    monkeypatch.setattr(get_settings(), "forgejo_hostname", "")
+    monkeypatch.setattr(get_settings(), "public_url", "https://labape.lab.test")
+    st = client.get("/api/admin/forgejo").json()
+    assert st["installed"] is False and st["suggested_name"].startswith("git.")
+    for bad in ("nodot", "has space.lab", "-x.lab", "1.2.3.4", get_settings().public_url.split("//")[1].split("/")[0].split(":")[0]):
+        assert client.post("/api/admin/forgejo/deploy", json={"hostname": bad}).status_code == 422, bad
+    sent = []
+    monkeypatch.setattr(update, "write_request", lambda action, target, actor, **kw: sent.append((action, target, kw)) or {"id": "r1"})
+    assert client.post("/api/admin/forgejo/deploy", json={"hostname": " Git.Lab.Test "}).json()["queued"] is True
+    assert sent == [("forgejo", "ensure", {"name": "git.lab.test"})]
+    agent_sh = (ROOT / "deploy" / "update-agent" / "labape-update.sh").read_text(encoding="utf-8")
+    assert 'field "$U/processing.json" name' in agent_sh and 'ctl.sh" "$TARGET" $ARG' in agent_sh

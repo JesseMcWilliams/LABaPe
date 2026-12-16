@@ -691,15 +691,28 @@ import grp, json, os, shutil, subprocess
 A = ARGS
 # Under /etc/rsyslog.d: Ubuntu's AppArmor profile lets rsyslogd read only there, and it runs as
 # the syslog user (group-readable files); Debian runs it as root. Not *.conf, so not included.
-d, conf, legacy = "/etc/rsyslog.d/labape-tls", "/etc/rsyslog.d/90-labape-forward.conf", "/etc/labape-syslog"
+# One set of files per stack (A["tag"]), so two stacks that manage the same host (a Director and the
+# stack that watches it) each keep their own forwarding. The untagged files of earlier releases are
+# taken over only when they point at this stack's collector (A["target"]); another stack's stay.
+tag = A["tag"]
+d, conf, legacy = f"/etc/rsyslog.d/labape-tls-{tag}", f"/etc/rsyslog.d/90-labape-forward-{tag}.conf", "/etc/labape-syslog"
+old_d, old_conf = "/etc/rsyslog.d/labape-tls", "/etc/rsyslog.d/90-labape-forward.conf"
 def sh(*cmd):
     return subprocess.run(cmd, capture_output=True, text=True)
+def drop_old():
+    try:
+        mine = f'target="{A["target"]}"' in open(old_conf).read()
+    except OSError:
+        return
+    if mine:
+        os.remove(old_conf)
+        shutil.rmtree(old_d, ignore_errors=True)
 if not A["enable"]:
     for f in (conf,):
         if os.path.exists(f):
             os.remove(f)
     shutil.rmtree(d, ignore_errors=True)
-    shutil.rmtree(legacy, ignore_errors=True)
+    drop_old()
     if shutil.which("rsyslogd"):
         sh("systemctl", "restart", "rsyslog")
     print(json.dumps({"ok": True, "note": "forwarding removed"}))
@@ -742,6 +755,7 @@ r = sh("rsyslogd", "-N1")
 if r.returncode != 0:
     os.remove(conf)
     raise SystemExit("rsyslog rejected the forwarding settings: " + (r.stderr or r.stdout)[-400:])
+drop_old()
 sh("systemctl", "enable", "rsyslog")
 r = sh("systemctl", "restart", "rsyslog")
 if r.returncode != 0:
@@ -750,8 +764,17 @@ print(json.dumps({"ok": True}))
 '''
 
 
-def forward_conf(address: str, host_name: str) -> str:
+def forward_tag(web_name: str = "") -> str:
+    """A short file-name tag for this stack (its web name), so a host two stacks manage keeps one
+    forwarding file and certificate folder for each."""
+    from ..config import get_settings
+    name = web_name or urlsplit(get_settings().public_url).hostname or "stack"
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:48] or "stack"
+
+
+def forward_conf(address: str, host_name: str, tag: str = "") -> str:
     """rsyslog settings that send everything to the stack collector over TLS with a client certificate."""
+    tag = tag or forward_tag()
     try:
         ipaddress.ip_address(address)
         auth = 'StreamDriverAuthMode="x509/certvalid"'
@@ -761,9 +784,9 @@ def forward_conf(address: str, host_name: str) -> str:
             f'action(type="omfwd" target="{address}" port="6514" protocol="tcp" '
             'template="RSYSLOG_SyslogProtocol23Format" TCP_Framing="octet-counted" '
             f'StreamDriver="ossl" StreamDriverMode="1" {auth} '
-            'StreamDriver.CAFile="/etc/rsyslog.d/labape-tls/root.crt" StreamDriver.CertFile="/etc/rsyslog.d/labape-tls/client.crt" '
-            'StreamDriver.KeyFile="/etc/rsyslog.d/labape-tls/client.key" '
-            'queue.type="LinkedList" queue.filename="labape_forward" queue.maxDiskSpace="256m" '
+            f'StreamDriver.CAFile="/etc/rsyslog.d/labape-tls-{tag}/root.crt" StreamDriver.CertFile="/etc/rsyslog.d/labape-tls-{tag}/client.crt" '
+            f'StreamDriver.KeyFile="/etc/rsyslog.d/labape-tls-{tag}/client.key" '
+            f'queue.type="LinkedList" queue.filename="labape_forward_{tag}" queue.maxDiskSpace="256m" '
             'queue.saveOnShutdown="on" action.resumeRetryCount="-1" action.resumeInterval="30")\n')
 
 
@@ -773,16 +796,17 @@ def set_log_forwarding(db: Session, h: KvmHost, enable: bool) -> None:
     from .. import appsettings, ca, syslogstack
     try:
         ssh = for_host(h)
-        args: dict = {"enable": enable}
+        tag = forward_tag()
+        cfg = appsettings.get(db, "syslog_collector")
+        address = syslogstack.collector_address(cfg)
+        args: dict = {"enable": enable, "tag": tag, "target": address}
         if enable:
-            cfg = appsettings.get(db, "syslog_collector")
-            address = syslogstack.collector_address(cfg)
             if not address:
                 raise AdminError("the collector has no address: set one in Settings → Syslog collector")
             names = [h.name] + ([h.ssh_address] if h.ssh_address and h.ssh_address != h.name else [])
             key, csr = syslogstack.make_csr(h.name, names)
             chain = ca.sign(csr, hours=syslogstack.CERT_HOURS)
-            args.update(root=ca.root_pem(), cert=chain, key=key.decode(), conf=forward_conf(address, h.name))
+            args.update(root=ca.root_pem(), cert=chain, key=key.decode(), conf=forward_conf(address, h.name, tag or forward_tag()))
         ssh.python(FORWARD, args, timeout=300)
     except (AdminError, ca.CaError, subprocess.SubprocessError, OSError) as exc:
         h.log_forward_error = str(exc)[:1000]

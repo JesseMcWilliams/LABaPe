@@ -1,11 +1,11 @@
 // Admin -> Forgejo (design §86): where the stack's git hosting is, whether it answers, how people sign in, and the
 // break-glass account (reveal and reset are audited; the update agent does the host-side work).
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Link, Paper, Stack, Typography } from "@mui/material";
+import { Alert, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Link, Paper, Stack, TextField, Typography } from "@mui/material";
 import { api } from "../api";
 
 interface Status {
-  installed: boolean; hostname: string; url: string; ssh_port: number; clone_ssh: string; admin_user: string; admin_groups: string[];
+  installed: boolean; suggested_name: string; hostname: string; url: string; ssh_port: number; clone_ssh: string; admin_user: string; admin_groups: string[];
   oidc_secret_stored: boolean; admin_password_stored: boolean; health: { ok: boolean; detail: string } | null;
   mirror: { url: string; exists: boolean; updated: string | null; user_docs_url: string; design_docs_url: string } | null;
   agent: boolean; busy: boolean;
@@ -17,10 +17,11 @@ export default function Forgejo() {
   const [msg, setMsg] = useState("");
   const [shown, setShown] = useState<{ username: string; password: string } | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [name, setName] = useState("");
   const load = useCallback(() => api.get<Status>("/api/admin/forgejo").then(setSt, (e) => setError(e.message)), []);
   useEffect(() => { void load(); }, [load]);
 
-  const queue = (path: string, done: string) => api.post<{ queued: boolean }>(path)
+  const queue = (path: string, done: string, body?: object) => api.post<{ queued: boolean }>(path, body)
     .then(() => { setMsg(done); setError(""); void load(); setTimeout(load, 30000); }, (e) => setError(e.message));
   const reveal = () => api.post<{ username: string; password: string }>("/api/admin/forgejo/break-glass/reveal")
     .then((r) => { setShown(r); setError(""); }, (e) => setError(e.message));
@@ -31,9 +32,23 @@ export default function Forgejo() {
       <Stack spacing={2}>
         <Typography variant="h5">Forgejo</Typography>
         <Alert severity="info">
-          Forgejo isn&apos;t set up on this stack (no name in <code>LABAPE_FORGEJO_HOSTNAME</code>). On the stack&apos;s host, as the service user:
-          <code> bash container/forgejo/ctl.sh ensure git.example.lan</code>.
+          Forgejo isn&apos;t set up on this stack (no name in <code>LABAPE_FORGEJO_HOSTNAME</code>). Give it a name that resolves to this host
+          and the update agent adds the name to the web certificate, starts Forgejo, makes the break-glass administrator and sets up sign-in
+          (a minute or two). It needs about 1 GB of memory more; the name has to be in DNS before people can open it.
         </Alert>
+        {msg && <Alert severity="success" onClose={() => setMsg("")}>{msg}</Alert>}
+        {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
+        {!st.agent && <Alert severity="warning">The update agent isn&apos;t installed on this host: run <code>bash container/forgejo/ctl.sh ensure NAME</code> as the service user.</Alert>}
+        <Paper variant="outlined" sx={{ p: 2 }}>
+          <Stack direction="row" spacing={2} sx={{ alignItems: "flex-start" }}>
+            <TextField label="Forgejo's name" size="small" value={name} sx={{ minWidth: 320 }} onChange={(e) => setName(e.target.value)}
+              helperText="For example git.example.lan" />
+            <Button variant="contained" disabled={!st.agent || st.busy || !(name || st.suggested_name)}
+              onClick={() => queue("/api/admin/forgejo/deploy", `Asked the update agent to set Forgejo up as ${name || st.suggested_name}. This page updates when it is done.`, { hostname: name || st.suggested_name })}>
+              Set up Forgejo
+            </Button>
+          </Stack>
+        </Paper>
       </Stack>
     );
   }
