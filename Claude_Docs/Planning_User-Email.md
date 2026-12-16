@@ -1,6 +1,6 @@
 # Plan: users' internal email addresses and selective forwarding
 
-> **Stage: Planning.** Asked 2026-12-16 after adm.jesse needed an address (`adm.jesse@jlm.abq`) to finish a Forgejo account. Nothing is built. Questions 245-247.
+> **Stage: Planning.** Asked 2026-12-16 after adm.jesse needed an address (`adm.jesse@jlm.abq`) to finish a Forgejo account. Nothing is built. Questions 245-248.
 
 ## 1. Decisions so far
 
@@ -22,8 +22,23 @@
 |---|---|
 | 245 | Does the user's email also go to Authentik (so Forgejo and other apps get it), or stay in LABaPe only? |
 | 246 | The rewrite forwarder: poll Mailpit's API every minute, or hook a Mailpit webhook (`MP_WEBHOOK_URL`) so it runs when a message arrives? |
+| 248 | Which mailbox server to evaluate first (Stalwart looks the best fit for OIDC users and one container), and does it replace Mailpit for the stack's own mail or sit beside it? |
 | 247 | Who may set their own forward-to address: only admins, or each user on their own profile (it would send their mail outside the lab)? |
 
-## 4. Batches
+## 4. Authentik's own email (U4) and a mailbox server (M2)
 
-U1: the default domain and the editable address (migration none; `users.email` exists). U2: the pass-through switch feeding the relay list. U3: the forward-to address and the forwarder. Each ends with a user-docs backlog line.
+Decided 2026-12-16. Authentik (`tools/authentik-test/compose.yaml`) has no SMTP settings, so it can't send password recovery, verification or notification mail. **U4:** point it at the stack's Mailpit (`AUTHENTIK_EMAIL__HOST/PORT/FROM`, no TLS on the internal network), with a from-address in the internal domain.
+
+**M2, the step up from Mailpit: a mail server with a mailbox per user.** Mailpit has one shared inbox and no accounts. Candidates to compare (from memory; check versions, licences and container support before choosing):
+
+| Candidate | Fit |
+|---|---|
+| Stalwart Mail Server | One small container (SMTP, IMAP, JMAP, web admin); users from its own directory, LDAP or OIDC, so Authentik accounts could own mailboxes; aliases and forwarding rules built in |
+| docker-mailserver | Postfix and Dovecot, configured by files; LDAP; no admin UI of its own |
+| Mailcow, Mailu | Full suites with web mail and admin; heavier, several containers |
+
+What it must do for LABaPe: a mailbox for each stack user (created from the user list), an alias or forwarder per user (replacing the rewrite forwarder of U3), a catch-all so nothing is lost, the platform CA's certificate, and a way for LABaPe's own mail to keep going to Mailpit or switch to it. Mailpit stays as the test inbox. Question 248 asks which to evaluate first.
+
+## 5. Batches
+
+U4: Authentik sends mail through Mailpit. M2: the mailbox server (a plan of its own once the candidate is chosen). U1: the default domain and the editable address (migration none; `users.email` exists). U2: the pass-through switch feeding the relay list. U3: the forward-to address and the forwarder. Each ends with a user-docs backlog line.

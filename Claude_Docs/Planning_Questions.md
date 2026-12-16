@@ -375,3 +375,4 @@ Also 2026-10-14: Authentik high availability (several server and worker replicas
 245. **Users' email in Authentik.** Does a user's email (default domain or admin-set) also go to Authentik, so Forgejo gets it, or stay in LABaPe only? See `Planning_User-Email.md`.
 246. **The rewrite forwarder.** Poll Mailpit's API every minute, or a Mailpit webhook when a message arrives?
 247. **Who sets a forward-to address.** Only admins, or each user on their own profile?
+248. **A mailbox server.** Which to evaluate first (Stalwart, docker-mailserver, Mailcow/Mailu), and whether it replaces Mailpit for the stack's own mail or sits beside it. See `Planning_User-Email.md` §4.
