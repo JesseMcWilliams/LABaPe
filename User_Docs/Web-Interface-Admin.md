@@ -2,6 +2,8 @@
 
 This guide is for LABaPe admins (the `admin` role, `labape-admins` by default). It covers getting the web interface running, then everything under **Admin** (the button at the top: a list on the left with KVM hosts, Networks, Quotas, Settings, Secrets, Audit log, User errors, Remote sessions and Linked stacks) and the Catalog, plus monitoring, backups, updates and the audit trail. Lists such as Jobs, the audit log and user errors have filters that stay in the address, so a filtered view can be bookmarked. For what every user sees, read [Web-Interface-Guide.md](Web-Interface-Guide.md) first.
 
+**Admin search.** A search box above the Admin menu finds an admin page or a Settings section by its name, its description or related words (try "port", "smart" or "smtp") and opens it.
+
 ## Contents
 
 1. [Installing](#1-installing)
@@ -27,6 +29,9 @@ This guide is for LABaPe admins (the `admin` role, `labape-admins` by default). 
 21. [The platform CA and certificates](#21-the-platform-ca-and-certificates)
 22. [Users](#22-users)
 23. [DNS names to create](#23-dns-names-to-create)
+24. [Forgejo (git hosting)](#24-forgejo-git-hosting)
+25. [Web proxy](#25-web-proxy)
+26. [The stack's DNS resolver](#26-the-stacks-dns-resolver)
 
 ## 1. Installing
 
@@ -49,6 +54,10 @@ After the stack is up, `labape bootstrap` (run by the installer) registers the h
 - `Prereq.SmartTests`: SMART self-tests through `smartd`: by default a short one every Sunday at 02:00 and a long one on the 1st at 03:00, on every drive (`DEVICESCAN`). It owns one marked block of `smartd.conf` (the original `DEVICESCAN` line is kept as a comment); change the schedule on the **Self-tests** page, not by hand. A `-s` you wrote yourself on `DEVICESCAN` is left alone and the step says so.
 - `Prereq.AlertMail`: the host's own mail goes to the stack's Mailpit (answers `MailBind`, `AlertMailHost`). A host without it shows "alerts from this host may not arrive"; untick **Check that its alerts arrive** in the host's Settings if it is not meant to mail.
 - `Prereq.DiagSudo`: lets the access account read SMART data and run the container and disk collectors with sudo.
+
+**Apply host setup.** A KVM host's **SSH access** section has an **Apply host setup** panel: a chip says whether the host's alert and disk steps above are current, out of date or never applied, and the button runs them again (after a confirmation; nothing that reshapes the host, such as bridges or libvirt, is touched, and settings you made are kept). You rarely need it: after an update that changes those steps the stack applies them to every ready host by itself, once, and waits a day after a failed run. Turn that off with the Setting `hostsetup.auto` set to `{"on": false}`.
+
+**A host's own mail to another stack.** A host that another stack looks after (a host the Director manages, say) can send its own mail (RAID, SMART, cron) to *that* stack's Mailpit: on the host's form, set **Alert mail server** to `address:port` (empty means this stack's), and the host's alert mail step is applied again. The other stack must accept it: **Admin → Mail → Mail from other hosts** publishes its mail port (the update agent changes its `.env` and recreates Mailpit). Docker publishes that port past the host's firewall, so it is open to every machine that can reach the address: use it only on a trusted network. The heartbeat then doesn't look for the mail in this stack's Mailpit.
 
 **Running the stack by hand** (Docker or Podman, Quadlets, HTTPS options): [container/README.md](../container/README.md).
 
@@ -86,7 +95,7 @@ It prints a `/breakglass` URL and a one-time credential, valid for 5 minutes, wh
 
 **Deleting a KVM host.** A host's page → Settings → **Delete host** (asks to confirm) takes it out of LABaPe: it disappears from every list and from monitoring at once and stops counting against the host limit. It can't be deleted while it is the primary file host (make another host primary first), runs this stack, has jobs queued or running, or is used by an environment (destroy or move those first). Deleted hosts are listed at the bottom of Admin → KVM hosts with the day each is removed for good; **Restore** brings one back, turned off. Settings → History → *Deleted KVM hosts (days)* sets the period (30 by default). After it, the host's facts, metrics, templates and network links are removed; jobs keep their history. Nothing is changed on the host itself: the worker's SSH key stays authorized there until you remove it.
 
-**Drive pages.** A drive in Drives and volumes (and the **Drive details** link on a drive's alert) opens its own page: the drive's facts and layout, charts of its SMART readings (pending, reallocated and uncorrectable sectors, temperature, with the limits), when each number last moved, and the full attribute table. LABaPe reads SMART every 6 hours and on **Read now**, keeps the readings 365 days (Settings → History → Drive history) and the charts need two readings to show a trend. A drive with a SMART warning (reallocated or pending sectors, wear, a failed health) is also flagged in **Drives and volumes**: an alert on top, a coloured row with a FAILING or warning chip, and a "check it" chip beside a passed health.
+**Drive pages.** A drive in Drives and volumes (and the **Drive details** link on a drive's alert) opens its own page: the drive's facts and layout, charts of its SMART readings (pending, reallocated and uncorrectable sectors, temperature, with the limits), when each number last moved, and the full attribute table. LABaPe reads SMART every 6 hours and on **Read now**, keeps the readings 365 days (Settings → History → Drive history) and the charts need two readings to show a trend. Hover a chart for the exact date, time and value of the nearest reading. Click a chart to open it larger in a dialog, with its own range buttons (7 days to 1 year) and **From**/**To** dates to narrow it. A drive with a SMART warning (reallocated or pending sectors, wear, a failed health) is also flagged in **Drives and volumes**: an alert on top, a coloured row with a FAILING or warning chip, and a "check it" chip beside a passed health.
 
 **Drive Pools.** A host that has a Linux RAID array (mdadm), a ZFS pool or an LVM volume group gets a **Drive Pools** section between Drives and volumes and NICs. Each pool shows its state (healthy, checking, rebuilding, degraded, failed), size and use, the progress of a check or rebuild, and its drives with their state and errors. A degraded or failed pool, a rebuild, a faulty drive and ZFS errors also appear on the Dashboard and as Monitoring alerts.
 - **Check** (mdadm) / **Scrub** (ZFS) reads and verifies every drive; **Stop** ends it. **Repair** (mdadm) rewrites blocks that differ between the drives.
@@ -558,6 +567,8 @@ Then tick **The CA applies extra attributes** on the CA tab and save. LABaPe che
 
 **Extra ranges for environments.** The CA signs a certificate for an IP address only if it is one of the environment's allocated addresses, or lies in an **Extra ranges for environments** range (set on the CA tab, one CIDR per line) for an environment whose host groups name no network. An environment with a named network gets certificates for that network's addresses only.
 
+**ACME clients.** Clients such as Home Assistant's Let's Encrypt add-on or certbot can get certificates from the CA directly. The CA tab sets the ACME **default** and **longest lifetime** in days (90 by default; the update agent applies it to the CA and restarts it, and **Apply to the CA** appears when the CA differs from the setting). Certificates clients get this way appear in the list with the source `acme` (`ca` for other direct requests); **Refresh from the CA** copies new ones now, and the monitoring tick does it regularly. The CA's database lives in the stack's PostgreSQL and is part of the stack backup. After moving a stack to this arrangement ACME clients register again once (for Home Assistant, delete `/data/letsencrypt/accounts`).
+
 **VM identity: certificates and host keys.** A Windows VM's WinRM listener answers with its platform-CA certificate, checked against the CA, so a "certificate is not the one LABaPe recorded" message means a VM answered with something else: look at the VM before deploying again. A VM without a platform certificate keeps its self-signed listener and the pin LABaPe recorded; the VM's record says which. Ansible's later runs (key and password changes, rotation) check the SSH host key recorded at the VM's first contact, and the WinRM certificate; a change fails the job for that VM with a message and a hint, never silently. Fix the cause, or after a legitimate rebuild clear the record with the hint's command.
 
 ## 22. Users
@@ -595,3 +606,37 @@ Windows sign-on (Kerberos) needs the stack's **full** name, with a matching reco
 
 <a id="dns-resolver"></a>
 **The stack's resolver in short.** Admin -> DNS lists every name it answers and where each came from (the stack, the Web proxy, an environment, or a record you added by hand), and takes manual records for anything else.
+
+## 24. Forgejo (git hosting)
+
+Forgejo is a small git server that runs beside the stack, behind the platform CA and the stack's sign-in. It is installed by default (the installer's `InstallForgejo` answer; a host with less than 2 GB of memory is asked). Its address is `git.<your domain>` (answer `ForgejoHostname`; see [§23](#23-dns-names-to-create): the name must resolve to the stack host). Git works over HTTPS and over SSH on port 2222 (answer `ForgejoSshPort`); the host's own SSH stays on 22. **Admin → Forgejo** is the page for it, and the Dashboard's Services list has a Forgejo row.
+
+**Signing in.** People sign in through the stack's provider (Authentik): the group `forgejo-users` may sign in and `forgejo-admins` become Forgejo administrators; someone in neither is refused. The first sign-in makes the account from the provider's user name. The password form is off. **Set up sign-in** (on the page) makes or repairs the connection; with an identity provider other than the stack's Authentik, make an OIDC client by hand and set `LABAPE_FORGEJO_OIDC_CLIENT_ID` in `.env`.
+
+**The break-glass account.** `labape-breakglass` is an administrator whose password the stack keeps in its secret store. It works for the API and for git over HTTPS, not the sign-in page (set `LABAPE_FORGEJO_PASSWORD_SIGNIN=true` in `.env` and recreate Forgejo to open the form). **Show password** reveals it (audited); **Reset password** makes a new one through the update agent.
+
+**What else the stack does with it.** Forgejo's mail goes through the stack's Mailpit, its logs to the syslog collector, and its database and volumes are in the stack backup and restore. An update of the stack keeps a copy of its database first; on a stack that has no Forgejo yet, the update adds it when the name `git.<domain>` can be worked out and the host has 2 GB, and otherwise says why not (`container/forgejo/ctl.sh ensure <name>` does it by hand).
+
+**Mirror of LABaPe.** **Mirror the LABaPe repository** makes a private organization `labape` and a pull mirror of this stack's source repository (an https address with no password; Forgejo refreshes it every 8 hours, and pressing the button again fetches now). A private source needs another route. Once the mirror exists, the page links to the guides and the design documents in it, which Forgejo lets you browse, search and follow in history.
+
+**Environment definitions.** **Set up the environments repository** makes `labape/environments` and an API token for LABaPe. From then on LABaPe commits each environment's definition (`<name>/environment.json`: host groups, roles, sizes, networks, packages, never a secret) when it is created, saved, redeployed or destroyed, and removes it when the record is deleted. An environment's page has a **Source** section with links to its file, its history, the latest commit and the clone addresses. This is a record only: if Forgejo is down or the token is missing, the environment action goes ahead and the Source section says why it is empty. Deploying *from* the repository is not built.
+
+**CI runner.** **Set up a CI runner** starts a Forgejo Actions runner with one label, `host`. A workflow in `.forgejo/workflows/` with `runs-on: host` runs inside the runner's own container, which has the stack's network but no Docker socket and none of the stack's secrets. Container jobs are not available.
+
+## 25. Web proxy
+
+**Admin → Web proxy** lists what the stack's Caddy serves (name, where it goes, built in or added here) and the names in the web certificate, and lets you add extra sites. A site is a **name** (it must resolve to this host: [§23](#23-dns-names-to-create)), an **upstream** (`host:port`, optionally `http://` or `https://`, and a choice not to verify an https upstream's certificate), who may open it (**anyone who can reach the name**, or **signed-in LABaPe admins** only) and a note. The stack's own sites can't be edited, and a new site can't take one of the stack's own names.
+
+Saving hands the change to the update agent, which writes the site, adds the name to the web certificate, checks Caddy's configuration and reloads it. If the check fails, the previous set is put back and the page shows the reason. If the agent is missing or busy, nothing is saved and the page says so. One site has one upstream; routes by path are not available.
+
+## 26. The stack's DNS resolver
+
+**Admin → DNS** runs a small resolver (CoreDNS) for names LABaPe knows: the stack's names, the Web proxy's sites, Forgejo, every environment's VMs (as `vm.environment.domain`, from their static addresses) and records you add by hand. Reverse lookups work for each. Anything else is passed to the upstream servers you set.
+
+1. Enter the stack's address and up to four upstream servers (IPv4), then **Enable**. It listens on port 53 of that one address, so the host's own resolver keeps working.
+2. Point something at it. LABaPe doesn't change your network: set your DHCP scope's DNS server or your router's DNS to the stack's address (keep a second server in the scope so the LAN still resolves outside names when the stack is down).
+3. The records follow environments and proxy sites by themselves within a minute.
+
+**Active Directory domains.** By default the resolver sends an environment's AD domain to that environment's domain controllers, answering the stack's own names first. The page lists what is forwarded. The other direction is the AD administrator's step: a conditional forwarder on the domain's DNS to the stack's address.
+
+**Not covered:** VMs that take their address from DHCP (not named until the address is static), IPv6, DNSSEC.

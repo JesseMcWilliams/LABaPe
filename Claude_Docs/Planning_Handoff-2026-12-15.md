@@ -42,7 +42,7 @@ Migrations: **0046** (`kvm_hosts.alert_mail`, design §93). New agent actions: `
 1. **Next, small:** the dashboard's heartbeat warnings for garagepc and pi1 should clear after the next daily heartbeat (confirm); the Director's Fix and the garagepc folder check, the half-made `Single1` VM on garagepc, the self-test pages and NVMe self-tests on the Pi, the new pages in a browser (the user's); the next update on the Director is the first real test of the agent's self-refresh and of the entrypoint's folder hand-over.
 2. **Internal DNS gaps:** DHCP VMs' addresses, a monitoring row ([Planning_Internal-DNS.md](Planning_Internal-DNS.md)).
 3. **Forgejo, remaining:** pulling environment content (Ansible roles, catalog overrides) from a repository into a deploy (§90 "not built"); container CI jobs; Quadlet units; rotating the OIDC secret from the Secrets page; the backup and restore drill.
-4. **Release:** CHANGELOG `[Unreleased]` has F1-F5, DNS and the rotation fixes; the user-docs backlog lines (Forgejo, Web proxy, mirror, Source, CI runner) need guide sections at release.
+4. **Release (2026-12-16):** the user guide sections for Forgejo (§24), the Web proxy (§25), the DNS resolver (§26), apply host setup, the alert mail server, ACME, the drive charts and the Admin search are written in `Web-Interface-Admin.md`, and their backlog lines removed (only the Hyper-V WSL guides line is left). Release next with `tools/helpers/release.sh` (needs `deploy-web.sh` from clean `main` first for the SBOM). After it: the small items in item 1, then U1.
 5. Everything still open in [Planning_Handoff-2026-11-12.md](Planning_Handoff-2026-11-12.md) §3.
 
 ## 4. Lab state
