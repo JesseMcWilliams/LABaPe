@@ -131,7 +131,8 @@ def run_setup(db: Session, job, popen=subprocess.Popen) -> int:
     run_steps = tuple(s for s in HEALTH_STEPS if s in wanted)               # the order the installer runs them in
     answers = {"Profile": "kvm", "InstallWebUi": False, "TemplatesToBuild": [],
                "AlertMailHost": hostadmin.alert_mail_host(db, h),
-               "SmartSchedule": selftests.expression(eff), "SmartSkip": ",".join(eff["skip"])}
+               "SmartSchedule": selftests.expression(eff), "SmartSkip": ",".join(eff["skip"]),
+               "SmartctlBackports": bool(selftests.override(db, h.id).get("nvme_backports"))}
     if hostadmin.service_user(h):
         answers["ServiceUser"] = hostadmin.service_user(h)
     if not answers["AlertMailHost"]:

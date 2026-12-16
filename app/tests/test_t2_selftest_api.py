@@ -169,3 +169,15 @@ def test_a_run_of_one_step_sends_the_schedule_and_leaves_the_revision_alone(clie
     written = [inp for cmd, inp in seen["runs"] if "answers.setup.json" in cmd][0]
     assert b'"SmartSchedule": "S/../../2/02"' in written and b'"SmartSkip": "/dev/sdc"' in written
     assert st.get("revision") is None and st.get("ok") is None and st["job"] == 9          # not a full setup
+
+
+def test_the_nvme_backports_choice_is_kept_per_host_even_on_the_default_schedule(client):
+    _admin_session(client)
+    with session_factory()() as db:
+        host_id = _make_host(db).id
+    assert client.put(f"/api/admin/selftests/hosts/{host_id}", json={"nvme_backports": True}).status_code == 200
+    with session_factory()() as db:
+        assert selftests.override(db, host_id)["nvme_backports"] is True
+    client.put(f"/api/admin/selftests/hosts/{host_id}", json={})
+    with session_factory()() as db:
+        assert selftests.override(db, host_id) == {}

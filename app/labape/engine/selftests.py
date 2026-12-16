@@ -141,12 +141,28 @@ def drive_schedule(smartd: dict | None, dev: str) -> tuple[str | None, bool]:
     return smartd.get("scan"), False
 
 
+def _old_smartctl(version: str | None) -> bool:
+    """True when smartctl's version ("7.3") is known and older than 7.4, the first that can self-test NVMe."""
+    try:
+        major, minor = (int(x) for x in str(version).split(".")[:2])
+    except ValueError:
+        return False
+    return (major, minor) < (7, 4)
+
+
 def disk_warnings(d: dict, smartd: dict | None = None, policy: dict | None = None) -> list[dict]:
     """A drive whose last self-test failed (always), or that was never tested or not lately. `smartd` is the
     collector's report of the host's smartd.conf (None for a reading from before it existed); `policy` the
     host's effective settings ({"warn": false} says nothing about missing tests). Only ATA drives report
     `tests`; a reading from before they existed has none and says nothing."""
     tests, poh, dev = d.get("tests"), d.get("power_on_hours"), d.get("device")
+    if tests is None and (d.get("interface") or "").upper() == "NVME" and _old_smartctl(d.get("smartctl")):
+        if (policy or {}).get("warn") is False or dev in ((policy or {}).get("skip") or []) or drive_schedule(smartd, dev)[1]:
+            return []
+        return [{"level": "warning", "disk": dev,
+                 "message": f"{dev}: NVMe drive, but smartctl {d['smartctl']} can't run or read its self-tests (7.4 or newer can): "
+                            "on Debian 12 install smartmontools from bookworm-backports (the installer's SmartctlBackports answer), "
+                            "or leave the drive out on the Self-tests page"}]
     if tests is None or poh is None:
         return []
     out = []

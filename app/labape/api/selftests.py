@@ -34,6 +34,7 @@ class OverrideIn(BaseModel):
     long_hour: int = Field(default=3, ge=0, le=23)
     skip: list[str] = Field(default=[], max_length=64)         # drives smartd leaves out of the tests
     warn: bool | None = None                                    # None: follow the stack default
+    nvme_backports: bool = False                                # Debian 12: install smartmontools 7.4 so NVMe drives can be tested
 
     @field_validator("skip")
     @classmethod
@@ -122,7 +123,7 @@ def put_host(host_id: int, body: OverrideIn, request: Request, db: Session = Dep
              p: Principal = Depends(require_roles("admin"))):
     """Save a host's override and apply it on the host (a setup job that runs only the self-test step)."""
     h = _host(db, host_id)
-    if body.mode == "default" and not body.skip and body.warn is None:
+    if body.mode == "default" and not body.skip and body.warn is None and not body.nvme_backports:
         selftests.save_override(db, h.id, {})
     else:
         selftests.save_override(db, h.id, body.model_dump())

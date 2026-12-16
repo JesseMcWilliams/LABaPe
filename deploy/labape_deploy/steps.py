@@ -284,9 +284,58 @@ def smartd_lines(lines: list[str], schedule: str, skip: list[str]) -> tuple[list
         (f"; left out: {', '.join(skip)}" if skip else "")
 
 
+def smartctl_version(c: Ctx) -> tuple[int, int] | None:
+    """smartctl's (major, minor), or None when it can't be read."""
+    res = c.r.run(["smartctl", "-V"], check=False, capture=True, mutating=False)
+    m = re.search(r"smartctl (\d+)\.(\d+)", (res.stdout or "") + (res.stderr or ""))
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def nvme_present() -> bool:
+    return bool(list(Path("/dev").glob("nvme[0-9]")))
+
+
+def backports_configured() -> bool:
+    files = [Path("/etc/apt/sources.list"), *Path("/etc/apt/sources.list.d").glob("*")]
+    return any("bookworm-backports" in p.read_text(errors="replace") for p in files if p.is_file())
+
+
+def smartctl_nvme_note(c: Ctx) -> str:
+    """smartmontools before 7.4 can't run or read an NVMe drive's self-tests, so smartd skips it. Debian 12 ships
+    7.3; its backports have 7.4. With the answer SmartctlBackports the step installs that (keeping the
+    smartd.conf as it is); without it, the step says what to do. Returns a note for the step's message."""
+    if not nvme_present():
+        return ""
+    ver = smartctl_version(c)
+    if ver is None or ver >= (7, 4):
+        return ""
+    rel = os_release()
+    if rel.get("ID") != "debian" or rel.get("VERSION_CODENAME") != "bookworm":
+        return f"; smartctl {ver[0]}.{ver[1]} can't self-test NVMe drives (7.4 or newer can): update smartmontools"
+    if not c.a.need("SmartctlBackports"):
+        return (f"; smartctl {ver[0]}.{ver[1]} can't self-test NVMe drives: set SmartctlBackports=true to install 7.4 "
+                "from bookworm-backports")
+    if not backports_configured():
+        c.r.write(Path("/etc/apt/sources.list.d/labape-backports.list"),
+                  "deb http://deb.debian.org/debian bookworm-backports main\n")
+    c.r.run(["apt-get", "update", "-qq"], check=False)
+    res = c.r.run(["apt-get", "install", "-y", "-qq", "-t", "bookworm-backports",
+                   "-o", "Dpkg::Options::=--force-confold", "smartmontools"],
+                  check=False, env={"DEBIAN_FRONTEND": "noninteractive"})
+    if res.returncode != 0:
+        return "; installing smartmontools from bookworm-backports failed (see the log)"
+    return "; smartmontools updated from bookworm-backports so NVMe drives can be self-tested"
+
+
 def prereq_smart_tests(c: Ctx):
     if not c.r.which("smartctl"):
         return NA, "smartmontools isn't installed"
+    note = smartctl_nvme_note(c)
+    code, msg = _prereq_smart_tests(c)
+    return code, msg + note
+
+
+def _prereq_smart_tests(c: Ctx):
     conf = next((p for p in SMARTD_CONFS if p.is_file()), None)
     if conf is None:
         return DONE, "no smartd.conf here, so no schedule was set"
