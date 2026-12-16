@@ -817,6 +817,7 @@ class NotificationRule(Base):
     reminder_hours: Mapped[int] = mapped_column(default=0)                   # 0: no reminders
     send_cleared: Mapped[bool] = mapped_column(default=True)
     send_digest: Mapped[bool] = mapped_column(default=False)                 # N2: also the daily digest
+    send_whatsnew: Mapped[bool] = mapped_column(default=False)               # the upgrade notes after an update
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

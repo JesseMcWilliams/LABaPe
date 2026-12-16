@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 import secrets as _secrets
 import string
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -22,7 +23,7 @@ from .security import get_secret, put_secret
 SECRETS = {"oidc_secret": "settings/forgejo_oidc_secret", "admin_password": "settings/forgejo_admin_password",
            "api_token": "settings/forgejo_api_token"}
 ADMIN_USER = "labape-breakglass"
-OPS = ("oidc", "reset-admin", "mirror", "envrepo", "runner")                       # what the agent's `forgejo` action does (ctl.sh)
+OPS = ("oidc", "reset-admin", "mirror", "envrepo", "runner", "ensure")                       # what the agent's `forgejo` action does (ctl.sh)
 ADMIN_GROUP = "forgejo-admins"
 USER_GROUP = "forgejo-users"
 
@@ -113,14 +114,34 @@ def status(db: Session) -> dict:
     """What the Admin page shows: where Forgejo is, and which of its secrets the platform store holds."""
     host = hostname()
     ssh_port = get_settings().forgejo_ssh_port
-    return {"installed": bool(host), "hostname": host, "url": f"https://{host}/" if host else "",
+    return {"installed": bool(host), "suggested_name": suggested_name(), "hostname": host, "url": f"https://{host}/" if host else "",
             "ssh_port": ssh_port, "clone_ssh": f"ssh://git@{host}:{ssh_port}/" if host else "",
             "admin_user": ADMIN_USER, "admin_groups": [ADMIN_GROUP, USER_GROUP],
             "oidc_secret_stored": bool(get(db, "oidc_secret")), "admin_password_stored": bool(get(db, "admin_password")),
             "health": dict(zip(("ok", "detail"), probe())) if host else None, "mirror": mirror_status(db), "agent": update.agent_installed(), "busy": update.busy() if update.agent_installed() else False}
 
 
-def queue(op: str, actor: str) -> dict:
+NAME_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+
+
+def suggested_name() -> str:
+    """git.<the web name's domain>, as ctl.sh ensure builds it; empty for an address or a single label."""
+    web = (urlsplit(get_settings().public_url).hostname or "").lower()
+    return "git." + web.split(".", 1)[1] if "." in web and not web.replace(".", "").isdigit() else ""
+
+
+def check_name(name: str) -> str:
+    name = name.strip().lower()
+    if not NAME_RE.match(name):
+        raise ForgejoError("give a full host name such as git.example.lan")
+    web = (urlsplit(get_settings().public_url).hostname or "").lower()
+    alt = [a.strip().lower() for a in get_settings().alt_names.split(",")] if getattr(get_settings(), "alt_names", "") else []
+    if name == web or name in alt:
+        raise ForgejoError("that is the stack's own name: Forgejo needs a name of its own")
+    return name
+
+
+def queue(op: str, actor: str, **extra) -> dict:
     """Ask the update agent to run ctl.sh <op> on the host. Raises ForgejoError when it can't."""
     if op not in OPS:
         raise ForgejoError(f"unknown operation {op!r}")
@@ -129,4 +150,4 @@ def queue(op: str, actor: str) -> dict:
                            f"{op}` in the stack's checkout as the service user")
     if update.busy():
         raise ForgejoError("the update agent is busy with something else; try again when it has finished")
-    return update.write_request("forgejo", op, actor)
+    return update.write_request("forgejo", op, actor, **extra)

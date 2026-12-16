@@ -1,6 +1,6 @@
 // Admin -> Web proxy (design §88): what Caddy serves in front of the stack, and extra sites an admin adds (a name, an
 // upstream, who may see it). The update agent writes them as Caddy snippets, checks them and reloads Caddy.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert, Button, Checkbox, Chip, FormControlLabel, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField,
   Typography,
@@ -22,6 +22,14 @@ export default function WebProxy() {
   const [form, setForm] = useState<Entry>({ name: "", upstream: "", auth: "none", insecure: false, note: "" });
   const load = useCallback(() => api.get<Overview>("/api/admin/webproxy").then(setO, (e) => setError(e.message)), []);
   useEffect(() => { void load(); }, [load]);
+  // A stack the agent has never read (a Director just updated) has nothing to show: ask once, then look again.
+  const asked = useRef(false);
+  const needRead = !!o && !o.state && o.agent && !o.busy;
+  useEffect(() => {
+    if (!needRead || asked.current) return;
+    asked.current = true;
+    void api.post("/api/admin/webproxy/refresh").then(() => { setTimeout(load, 8000); setTimeout(load, 30000); }, () => undefined);
+  }, [needRead, load]);
   if (!o) return error ? <Alert severity="error">{error}</Alert> : null;
 
   const done = (text: string) => { setMsg(text); setError(""); void load(); setTimeout(load, 20000); setTimeout(load, 60000); };
@@ -54,7 +62,7 @@ export default function WebProxy() {
           <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Sites Caddy serves</Typography>
           <Button size="small" disabled={!agentOk} onClick={() => void refresh()}>Read again</Button>
         </Stack>
-        {!st && <Typography variant="body2" color="text.secondary">Nothing read from the host yet: press Read again.</Typography>}
+        {!st && <Typography variant="body2" color="text.secondary">Nothing read from the host yet: the update agent has been asked to read Caddy (press Read again if this stays empty).</Typography>}
         <Table size="small">
           <TableHead><TableRow><TableCell>Name</TableCell><TableCell>Forwards to</TableCell><TableCell>Source</TableCell><TableCell /></TableRow></TableHead>
           <TableBody>

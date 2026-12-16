@@ -476,6 +476,7 @@ def tick(db_factory) -> None:
                     log.exception("certificate sync from the CA")
                 sync_alerts(db, evaluate(db, now), now)
                 notifications.digest(db, now)
+                notifications.whatsnew(db, now)
         except Exception:  # noqa: BLE001
             log.exception("stack monitoring")
         finally:

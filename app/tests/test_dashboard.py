@@ -169,3 +169,19 @@ def test_admin_health_and_release_check(client, monkeypatch):
     v = client.post("/api/dashboard/admin/check-updates").json()
     assert v["error"] == "No releases published yet." and v["update_available"] is False
     assert version.newer("v0.10.0", "v0.9.9") and not version.newer("v0.2.0", "v0.2.0-5-gdeadbee")
+
+
+def test_temperatures_one_line_per_host(client):
+    _admin_session(client)
+    host_id = _host(client)
+    from labape.models import HostMetric
+    with session_factory()() as db:
+        now = utcnow()
+        db.add(HostMetric(kvm_host_id=host_id, at=now - dt.timedelta(minutes=10), data={"temps": {"cpu": 61.0, "nvme": 48.5}}))
+        db.add(HostMetric(kvm_host_id=host_id, at=now - dt.timedelta(minutes=5), data={"temps": {"cpu": 64.0}}))
+        db.commit()
+    r = client.get("/api/dashboard/temperatures?hours=24").json()
+    assert [h["id"] for h in r["hosts"]] == [host_id]
+    assert r["hosts"][0]["c"] == [61.0, 64.0]                   # the hottest sensor at each reading
+    assert client.get("/api/dashboard/temperatures?hours=9999").json()["hours"] == 168
+

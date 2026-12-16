@@ -247,6 +247,39 @@ def digest(db: Session, now: dt.datetime) -> int:
     return count
 
 
+def whatsnew(db: Session, now: dt.datetime) -> int:
+    """The upgrade notes the release's catch-up wrote (update/whatsnew.json) go out once, as one message, to the channels
+    of rules that ask for it. Returns how many messages went."""
+    import json
+    from .. import update
+    path = update.folder() / "whatsnew.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    fresh = [n for n in data.get("notes", []) if not n.get("notified")]
+    if not fresh:
+        return 0
+    rules = list(db.scalars(select(NotificationRule).where(NotificationRule.enabled.is_(True), NotificationRule.send_whatsnew.is_(True))))
+    channels = {c.id: c for c in db.scalars(select(NotificationChannel).where(NotificationChannel.enabled.is_(True)))}
+    count = 0
+    for rule in rules:
+        lines = [f"{n['title']}: {n['body']}" for n in fresh]
+        for cid in rule.channel_ids:
+            if cid in channels:
+                deliver(db, channels[cid], rule.name, f"{_title()}: what's new after the update", lines, now)
+                count += 1
+    for n in fresh:                                          # marked even with no rule: it is asked once, not on every tick
+        n["notified"] = True
+    try:
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        tmp.replace(path)
+    except OSError:
+        log.warning("couldn't mark the upgrade notes as sent")
+    return count
+
+
 def alerts(db: Session) -> dict[str, tuple[None, str, str]]:
     """For monitoring: a channel whose last send failed (it is how you learn a webhook went stale)."""
     return {f"monitor:channel:{c.id}": (None, "warning", f"notification channel {c.name} can't deliver: {c.last_error[:300]}")

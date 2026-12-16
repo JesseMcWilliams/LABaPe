@@ -20,8 +20,9 @@
 # ca_lifetime: the ACME provisioner's default and longest certificate lifetime (hours, from the request): `step ca
 #   provisioner update acme` in the CA container, then restart it and check health.
 # webproxy <apply|refresh>: the extra sites of Admin -> Web proxy (container/caddy/proxy_sites.py).
-# forgejo <oidc|reset-admin>: Forgejo's sign-in through the stack's provider, or a new break-glass password
+# forgejo <oidc|reset-admin|ensure NAME>: Forgejo's sign-in through the stack's provider, or a new break-glass password
 #   (container/forgejo/ctl.sh).
+# post_update: container/post-update.sh run (queued by its bridge when an older agent updated the stack).
 # authentik_sso: sign-on between linked stacks (design §47.2): tools/authentik-test/sso.sh.
 # stores_setup: stores/stores.sh setup (secret health, S1: new store logins for LABaPe).
 # openbao_people: stores/stores.sh people-policies <envs>: each environment's OpenBao policy and
@@ -421,12 +422,32 @@ if [ "$ACTION" = webproxy ]; then
   exit 0
 fi
 
+if [ "$ACTION" = post_update ]; then
+  # Queued by container/post-update.sh bridge when an agent that predates the catch-up updated the stack: this run is
+  # the new agent (the bridge replaced the file), so the catch-up runs as the release's own script.
+  status running applying "catching up after the update"
+  if out="$(bash "$C/post-update.sh" run "" "$TARGET" 2>&1)"; then
+    status succeeded done "caught up after the update: ${out##*$'
+'}"
+  else
+    status failed applying "the catch-up failed: ${out##*$'
+'}"
+  fi
+  finish
+  exit 0
+fi
+
 if [ "$ACTION" = forgejo ]; then
   # Forgejo's host-side jobs (Admin -> Forgejo; design §86): container/forgejo/ctl.sh oidc | reset-admin. Its output is
   # captured: only the last line (a message, never a secret) reaches the log and the status.
-  case "$TARGET" in oidc|reset-admin|mirror|envrepo|runner) ;; *) status failed checking "unknown Forgejo operation $TARGET"; finish; exit 0 ;; esac
+  case "$TARGET" in oidc|reset-admin|mirror|envrepo|runner|ensure) ;; *) status failed checking "unknown Forgejo operation $TARGET"; finish; exit 0 ;; esac
   status running applying "Forgejo: $TARGET"
-  if out="$(bash "$C/forgejo/ctl.sh" "$TARGET" 2>&1)"; then
+  ARG=""
+  if [ "$TARGET" = ensure ]; then
+    ARG="$(field "$U/processing.json" name)"
+    printf '%s' "$ARG" | grep -Eq '^[a-z0-9.-]{4,253}$' || { status failed checking "Forgejo needs a valid host name"; finish; exit 0; }
+  fi
+  if out="$(bash "$C/forgejo/ctl.sh" "$TARGET" $ARG 2>&1)"; then
     status succeeded done "${out##*$'\n'}"
   else
     status failed applying "Forgejo $TARGET failed: ${out##*$'\n'}"
@@ -504,14 +525,10 @@ up || { rollback "starting $TARGET failed" rolled_back; exit 1; }
 status running health "health checks for ${HEALTH_SECONDS}s"
 if wait_healthy "$HEALTH_SECONDS"; then
   labape maintenance off --source update >/dev/null 2>&1 || true
-  # Forgejo on a stack that doesn't have it yet (design §85): never fails the update.
-  [ ! -f "$C/forgejo/ctl.sh" ] || bash "$C/forgejo/ctl.sh" post-update >>"$LOG" 2>&1 || echo "labape-update: Forgejo's post-update step failed (see above); the update itself succeeded"
-  # The agent comes along with the release: the installed copy is what runs, and nothing refreshed it (the Director
-  # still ran October's, without the rollback fix or the non-root switch). A new file in its place: this run keeps the old one.
-  new_agent="$REPO/deploy/update-agent/labape-update.sh"; mine="$HOME/.local/libexec/labape-update.sh"
-  if [ -f "$new_agent" ] && [ -f "$mine" ] && ! cmp -s "$new_agent" "$mine"; then
-    if install -m 0755 "$new_agent" "$mine.new" && mv -f "$mine.new" "$mine"; then echo "labape-update: the update agent itself is now $TARGET's"; fi
-  fi
+  # What the release needs after it starts (container/post-update.sh: the agent itself, notes for Admin -> What's new,
+  # Forgejo on a stack that has none): the release's own script, so a new feature never waits for a newer agent. Never
+  # fails the update.
+  [ ! -f "$C/post-update.sh" ] || bash "$C/post-update.sh" run "$FROM_VER" "$TARGET" >>"$LOG" 2>&1 || echo "labape-update: the post-update catch-up failed (see above); the update itself succeeded"
   status succeeded done "updated from $FROM_VER to $TARGET; $FROM_VER stays on standby for a rollback"
   finish
 else

@@ -28,6 +28,7 @@ import TemplateDetail from "./pages/TemplateDetail";
 import Secrets from "./pages/Secrets";
 import Mail from "./pages/Mail";
 import Forgejo from "./pages/Forgejo";
+import WhatsNew from "./pages/WhatsNew";
 import WebProxy from "./pages/WebProxy";
 import Dns from "./pages/Dns";
 import Notifications from "./pages/Notifications";
@@ -203,6 +204,7 @@ export default function App() {
             <Route path="settings" element={<Settings />} />
             <Route path="mail" element={<Mail />} />
             <Route path="forgejo" element={<Forgejo />} />
+            <Route path="whatsnew" element={<WhatsNew />} />
             <Route path="webproxy" element={<WebProxy />} />
             <Route path="dns" element={<Dns />} />
             <Route path="notifications" element={<Notifications />} />

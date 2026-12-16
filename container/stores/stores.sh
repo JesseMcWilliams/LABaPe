@@ -28,6 +28,10 @@ S="$HERE/secrets" TLS="$HERE/tls"
 MODE="${1:-setup}"
 case "$MODE" in setup|unseal|tls-renew|status|people-policies|vm-policies) ;; *) sed -n '2,23p' "$0" >&2; exit 1 ;; esac
 
+# An update agent that predates container/post-update.sh runs this (unseal) from the release it just started, so it is
+# the one hook such an agent gives the release: bring that agent up to date and queue the release's catch-up.
+if [ "$MODE" = unseal ] && [ -f "$C/post-update.sh" ]; then bash "$C/post-update.sh" bridge >&2 || true; fi
+
 say() { echo "labape-stores: $*"; }
 die() { echo "labape-stores: $*" >&2; exit 1; }
 envget() { grep -m1 "^$1=" "$C/.env" 2>/dev/null | cut -d= -f2- || true; }

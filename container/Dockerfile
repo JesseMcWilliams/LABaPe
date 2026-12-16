@@ -132,7 +132,7 @@ RUN set -eux; \
 COPY --from=web /web/dist /opt/labape/web
 
 # The user guides the Help page serves (backlog row 24); a checkout reads User_Docs/ itself.
-COPY User_Docs/Web-Interface-Guide.md User_Docs/Web-Interface-Admin.md User_Docs/Command-Line.md /opt/labape/help/
+COPY User_Docs/Web-Interface-Guide.md User_Docs/Web-Interface-Admin.md User_Docs/Command-Line.md CHANGELOG.md /opt/labape/help/
 RUN chmod -R a+rX /opt/labape/help
 
 # The release this image was built from (`git describe --tags`), shown on

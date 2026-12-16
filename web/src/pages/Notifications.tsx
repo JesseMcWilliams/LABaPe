@@ -16,7 +16,7 @@ interface Channel {
 }
 interface Rule {
   id: number; name: string; enabled: boolean; min_level: string; host_ids: number[]; categories: string[]; channel_ids: number[];
-  quiet_start: string; quiet_end: string; reminder_hours: number; send_cleared: boolean; send_digest: boolean;
+  quiet_start: string; quiet_end: string; reminder_hours: number; send_cleared: boolean; send_digest: boolean; send_whatsnew: boolean;
 }
 interface View {
   builtin: { email_to: string[]; syslog: boolean }; kinds: string[]; shapes: string[]; categories: string[];
@@ -90,7 +90,7 @@ function RuleDialog({ view, edit, onClose, onSaved }: { view: View; edit: Rule |
   const [f, setF] = useState<Omit<Rule, "id">>({
     name: edit?.name ?? "", enabled: edit?.enabled ?? true, min_level: edit?.min_level ?? "warning", host_ids: edit?.host_ids ?? [],
     categories: edit?.categories ?? [], channel_ids: edit?.channel_ids ?? [], quiet_start: edit?.quiet_start ?? "", quiet_end: edit?.quiet_end ?? "",
-    reminder_hours: edit?.reminder_hours ?? 0, send_cleared: edit?.send_cleared ?? true, send_digest: edit?.send_digest ?? false,
+    reminder_hours: edit?.reminder_hours ?? 0, send_cleared: edit?.send_cleared ?? true, send_digest: edit?.send_digest ?? false, send_whatsnew: edit?.send_whatsnew ?? false,
   });
   const [error, setError] = useState("");
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p });
@@ -133,6 +133,7 @@ function RuleDialog({ view, edit, onClose, onSaved }: { view: View; edit: Rule |
             help="0: no reminders. Otherwise an alert still open (and not acknowledged) is sent again this often." />
           <FormControlLabel label="Also send the all-clear" control={<Checkbox checked={f.send_cleared} onChange={(e) => set({ send_cleared: e.target.checked })} />} />
           <FormControlLabel label="Also send the daily digest (open alerts, what cleared, hosts whose alerts may not arrive)" control={<Checkbox checked={f.send_digest} onChange={(e) => set({ send_digest: e.target.checked })} />} />
+          <FormControlLabel label="Also send what's new after an update (what the update did or left for you to do)" control={<Checkbox checked={f.send_whatsnew} onChange={(e) => set({ send_whatsnew: e.target.checked })} />} />
           <FormControlLabel label="On" control={<Checkbox checked={f.enabled} onChange={(e) => set({ enabled: e.target.checked })} />} />
           <Typography variant="caption" color="text.secondary">A new rule sends alerts that start after it is saved, not the ones already open.</Typography>
         </Stack>
