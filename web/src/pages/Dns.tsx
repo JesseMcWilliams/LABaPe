@@ -40,7 +40,7 @@ export default function Dns() {
       <Typography variant="body2" color="text.secondary">
         A resolver for the stack&apos;s own names and for environments that have no DNS of their own. It answers the names below and forwards
         everything else to the upstream servers (or the stack host&apos;s own resolvers when none are set). Nothing uses it until you point something at it:
-        a DHCP scope, the router, or an Active Directory DNS server&apos;s forwarder for these names (set it to the address below).
+        a DHCP scope, the router, or an Active Directory DNS server&apos;s forwarder for these names (set it to the address below). Whatever answers DNS on your network needs a record for each name listed below (and for the stack host itself); the Admin guide, section "DNS names to create", says which services need one.
       </Typography>
       {msg && <Alert severity="success" onClose={() => setMsg("")}>{msg}</Alert>}
       {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
