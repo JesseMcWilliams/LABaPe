@@ -16,7 +16,11 @@
 - The relay (`stack_mail.py`) passes recipients matching a list of addresses or domains to the real server; the rest stay in the inbox.
 - It cannot rewrite a recipient. Rewriting (`adm.jesse@jlm.abq` to an outside address) means a small forwarder: read the caught message through Mailpit's API, send a copy to the outside address through Settings -> Email, mark it forwarded. Questions 246-247.
 
-## 3. Open
+## 3. Answered 2026-12-16
+
+Q245 yes (the address goes to Authentik too), Q246 poll Mailpit every minute, Q247 admins only set a forward-to address, Q248 Stalwart first and beside Mailpit. Still to build: U3 (forward-to address and the polling forwarder), the Authentik address sync, M2 (its own plan).
+
+## 3a. Was open
 
 | Q | Question |
 |---|---|
