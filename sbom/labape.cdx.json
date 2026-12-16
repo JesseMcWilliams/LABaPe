@@ -1,7 +1,7 @@
 {
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
- "serialNumber": "urn:uuid:336827ff-ce50-5829-82f2-28180b8a6353",
+ "serialNumber": "urn:uuid:a4a829fd-e19b-5ed4-8e11-c0a03c2c1966",
  "version": 1,
  "metadata": {
   "timestamp": "2026-12-15T00:00:00Z",
@@ -14,10 +14,10 @@
    ]
   },
   "component": {
-   "bom-ref": "labape@0.8.4",
+   "bom-ref": "labape@0.8.5",
    "type": "application",
    "name": "LABaPe",
-   "version": "0.8.4",
+   "version": "0.8.5",
    "licenses": [
     {
      "license": {
@@ -9617,7 +9617,7 @@
    "type": "container",
    "name": "code.forgejo.org/forgejo/runner:12.13.3",
    "version": "12.13.3",
-   "purl": "pkg:oci/runner?repository_url=code.forgejo.org/forgejo/runner&tag=12.13.3",
+   "purl": "pkg:oci/runner@sha256:89b58bbed7d829a0a9f50044440c6d7139df656fdb0e47767c1d7b46e48da3ac?repository_url=code.forgejo.org/forgejo/runner&tag=12.13.3",
    "description": "Forgejo Actions runner (optional, the runner profile)",
    "licenses": [
     {
@@ -9635,6 +9635,10 @@
     {
      "name": "labape:declared-in",
      "value": "container/compose.yaml"
+    },
+    {
+     "name": "labape:digest",
+     "value": "sha256:89b58bbed7d829a0a9f50044440c6d7139df656fdb0e47767c1d7b46e48da3ac"
     }
    ]
   },
@@ -9807,7 +9811,7 @@
  ],
  "dependencies": [
   {
-   "ref": "labape@0.8.4",
+   "ref": "labape@0.8.5",
    "dependsOn": [
     "npm:@emotion/react@11.14.0",
     "npm:@emotion/styled@11.14.1",
