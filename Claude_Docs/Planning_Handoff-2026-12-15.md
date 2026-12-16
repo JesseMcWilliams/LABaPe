@@ -4,7 +4,7 @@
 
 ## 1. State
 
-**Latest release:** v0.8.4 (2026-11-21)
+**Latest release:** v0.8.5 (2026-12-15)
 
 `main` is ahead of v0.8.4 by the work below; the CHANGELOG's `[Unreleased]` lists it. pytest on SQLite: **776 passed, 4 skipped** (about 9 minutes).
 

@@ -7,6 +7,10 @@ Versions follow `vMAJOR.MINOR.PATCH`; the image is stamped with
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-12-15
+
+Adds Forgejo git hosting in the stack (sign-in through Authentik, a mirror of LABaPe, environment definitions as a record, a CI runner), a Web proxy page, an internal DNS resolver (including forwarding of AD domains), a host's own mail to another stack's Mailpit, a gentler and clearer secret rotation, the update agent refreshing itself, and drive chart and Admin search improvements. The Admin guide gains sections 24 to 26.
+
 - **Admin search:** a search box above the Admin menu finds an admin page or a Settings section by its name, its description or related words (such as "port", "smart", "smtp") and opens it.
 - **Chart hover:** hovering a drive chart shows a marker and the exact date, time (to the second) and value of the nearest reading.
 - **Which DNS names to create:** a new Admin guide section (23) lists each name a stack needs (web name, alternative names, Forgejo, Web proxy sites, hosts), what does not need one, and where to put them (router such as a UniFi Dream Machine, DNS server, or the stack's resolver); Admin -> DNS points to it.
