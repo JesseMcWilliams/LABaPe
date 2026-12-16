@@ -7,6 +7,8 @@ Versions follow `vMAJOR.MINOR.PATCH`; the image is stamped with
 
 ## [Unreleased]
 
+- **Admin search:** a search box above the Admin menu finds an admin page or a Settings section by its name, its description or related words (such as "port", "smart", "smtp") and opens it.
+- **Chart hover:** hovering a drive chart shows a marker and the exact date, time (to the second) and value of the nearest reading.
 - **Which DNS names to create:** a new Admin guide section (23) lists each name a stack needs (web name, alternative names, Forgejo, Web proxy sites, hosts), what does not need one, and where to put them (router such as a UniFi Dream Machine, DNS server, or the stack's resolver); Admin -> DNS points to it.
 - **A drive's charts open larger:** click a chart on the drive details page for a bigger version in a dialog, with its own range buttons (7 days to 1 year) and From/To dates to narrow it.
 - **Linked stacks' backups work with the non-root API, and updates catch the same leftovers:** at every start the API and worker hand LABaPe's own folders under the data root (download and upload folders, `packer-build`, the file cache, linked backups, template metadata) to the service user when a root-run release left them root-owned.

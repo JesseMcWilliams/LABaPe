@@ -1,10 +1,12 @@
 // A small line chart over time: axes, a line with a point per reading (with a tooltip), and an optional
 // warning line. Used for a drive's history (design §64); plain SVG, no library.
+import { useState } from "react";
 import { Box, Typography } from "@mui/material";
 
 export interface ChartPoint { t: number; v: number | null }
 
 const L = 52, R = 12, T = 12, B = 28;
+const full = (t: number) => new Date(t).toLocaleString(undefined, { weekday: "short", year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const day = (t: number) => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 const niceMax = (m: number) => {
   if (m <= 1) return 1;
@@ -18,6 +20,7 @@ export default function LineChart({ title, points, from, to, unit = "", threshol
   title: string; points: ChartPoint[]; from: number; to: number; unit?: string; threshold?: number; color?: string;
   format?: (v: number) => string;
 }) {
+  const [hover, setHover] = useState<number | null>(null);
   const pts = points.filter((p) => p.v !== null) as { t: number; v: number }[];
   const fmt = format ?? ((v: number) => `${Math.round(v * 10) / 10}${unit}`);
   if (pts.length === 0) {
@@ -29,10 +32,20 @@ export default function LineChart({ title, points, from, to, unit = "", threshol
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * max);
   const path = pts.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ");
   const last = pts[pts.length - 1];
+  const near = (e: React.MouseEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const px = ((e.clientX - r.left) / r.width) * W;
+    let best = 0;
+    pts.forEach((p, i) => { if (Math.abs(x(p.t) - px) < Math.abs(x(pts[best].t) - px)) best = i; });
+    setHover(best);
+  };
+  const hp = hover !== null ? pts[Math.min(hover, pts.length - 1)] : null;
+  const label = hp ? `${full(hp.t)}: ${fmt(hp.v)}` : "";
+  const bw = label.length * 6.4 + 14, flip = hp ? x(hp.t) + bw + 8 > W : false;
   return (
     <Box>
       <Typography variant="subtitle2">{title} <Typography component="span" variant="body2" color="text.secondary">now {fmt(last.v)}</Typography></Typography>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxWidth: W, display: "block", cursor: onClick ? "zoom-in" : undefined }} onClick={onClick}
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxWidth: W, display: "block", cursor: onClick ? "zoom-in" : undefined }} onClick={onClick} onMouseMove={near} onMouseLeave={() => setHover(null)}
         role="img" aria-label={`${title}, ${pts.length} readings`}>
         {ticks.map((v) => (
           <g key={v}>
@@ -50,11 +63,14 @@ export default function LineChart({ title, points, from, to, unit = "", threshol
           </g>
         )}
         <path d={path} fill="none" stroke={color} strokeWidth={2} />
-        {pts.map((p) => (
-          <circle key={p.t} cx={x(p.t)} cy={y(p.v)} r={3} fill={color}>
-            <title>{`${new Date(p.t).toLocaleString()}: ${fmt(p.v)}`}</title>
-          </circle>
-        ))}
+        {pts.map((p) => <circle key={p.t} cx={x(p.t)} cy={y(p.v)} r={hp === p ? 5 : 3} fill={color} />)}
+        {hp && (
+          <g pointerEvents="none">
+            <line x1={x(hp.t)} x2={x(hp.t)} y1={T} y2={H - B} stroke="currentColor" opacity={0.35} strokeDasharray="3 3" />
+            <rect x={flip ? x(hp.t) - bw - 8 : x(hp.t) + 8} y={Math.max(T, y(hp.v) - 28)} width={bw} height={22} rx={4} fill="#222" opacity={0.92} />
+            <text x={(flip ? x(hp.t) - bw - 8 : x(hp.t) + 8) + 7} y={Math.max(T, y(hp.v) - 28) + 15} fontSize={11.5} fill="#fff">{label}</text>
+          </g>
+        )}
       </svg>
     </Box>
   );

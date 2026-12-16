@@ -14,3 +14,4 @@ User-visible changes not yet covered in `User_Docs/`. One line each; remove a li
 - Internal DNS (design §92, incl. forwarding an environment's AD domain to its domain controllers and the AD-side conditional forwarder to set): Admin -> DNS, starting the resolver, what it answers and how VMs are named, pointing DHCP, the router or an AD DNS forwarder at it, manual records.
 - Alert mail server (design §93): a host's own mail to another stack's Mailpit (host form field), what the other stack needs (Admin -> Mail -> Mail from other hosts; Docker publishes the port past the firewall, so the network must be trusted), the heartbeat then not checking this stack's Mailpit.
 - Drive details: click a history chart to open it larger, change the range or set From/To dates (Web-Interface-Guide, drive page).
+- Admin search box (Web-Interface-Admin, start of the Admin area) and the drive chart hover readout (Web-Interface-Guide, drive page).

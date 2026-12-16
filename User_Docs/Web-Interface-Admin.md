@@ -589,7 +589,7 @@ Windows sign-on (Kerberos) needs the stack's **full** name, with a matching reco
 **Environment VMs.** A VM on an Active Directory domain registers itself in that domain's DNS. VMs on an environment without AD DNS are named `vm.environment.domain` by the stack's resolver, and only if clients use that resolver. A VM that takes its address from DHCP isn't named until the address is known.
 
 **Where to put them.**
-1. *Your router or DNS server:* add an A record per name above, all with the stack host's address. On a UniFi Dream Machine, use its local DNS records if your Network version has them (the menu is under Settings, Routing or Policy Table, depending on the version). If yours can't hold enough records, use the next option.
+1. *Your router or DNS server:* add an A record per name above, all with the stack host's address. On a UniFi Dream Machine, open the Network app's Settings and type **DNS** in its search box: the menu holding the local DNS records moves between versions, and the search finds it (a version without such records can't do this). If yours can't hold enough records, use the next option.
 2. *The stack's resolver* (Admin -> DNS): it already answers the stack's names, the Web proxy's sites and the VMs. Point your DHCP scope's DNS server (or the router's DNS) at the stack's address so clients ask it; it passes everything else to the upstream you set. The page shows the exact address and the forwarders to set. Keep a second DNS server in the scope, so the LAN still resolves outside names when the stack is down.
 3. *Hosts file:* for a single computer, add the same names to its hosts file.
 

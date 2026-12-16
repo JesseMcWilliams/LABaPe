@@ -1,7 +1,7 @@
 // The Admin area (design §28, O1; question 107): every admin page in one place,
 // listed on the left. Admins only; the API enforces the same.
-import { Link as RouterLink, Navigate, Outlet, useLocation } from "react-router-dom";
-import { Alert, Box, List, ListItemButton, ListItemIcon, ListItemText, Paper, Typography } from "@mui/material";
+import { Link as RouterLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Alert, Autocomplete, Box, List, ListItemButton, ListItemIcon, ListItemText, Paper, TextField, Typography } from "@mui/material";
 import DnsIcon from "@mui/icons-material/Dns";
 import LanIcon from "@mui/icons-material/Lan";
 import SettingsIcon from "@mui/icons-material/Settings";
@@ -18,6 +18,7 @@ import MonitorHeartIcon from "@mui/icons-material/MonitorHeart";
 import CallSplitIcon from "@mui/icons-material/CallSplit";
 import AltRouteIcon from "@mui/icons-material/AltRoute";
 import { hasRole, useAuth } from "../App";
+import { GROUPS } from "./Settings";
 
 export const ADMIN_PAGES = [
   { path: "hosts", label: "KVM hosts", icon: <DnsIcon />, help: "Register KVM hosts; their load, storage and networks" },
@@ -40,6 +41,39 @@ export const ADMIN_PAGES = [
 // Auditors (question 118) see the logs only.
 const AUDITOR_PAGES = ["audit", "sessions", "links"];
 
+// Words people look for that aren't in a page's name or help line.
+const PAGE_WORDS: Record<string, string> = {
+  hosts: "libvirt kvm hypervisor server drives disks smart pools ssh", networks: "vlan bridge subnet cidr dhcp gateway",
+  users: "accounts tokens sessions disable", settings: "configuration options", mail: "smtp mailpit email inbox relay",
+  forgejo: "git repository mirror runner ci oidc", dns: "resolver coredns names records forwarder hostname",
+  webproxy: "caddy sites certificate port listening https reverse proxy", notifications: "alerts webhook ntfy teams slack rules",
+  selftests: "smart disk drive health nvme", secrets: "password vault openbao conjur rotation keys store",
+  audit: "log history events", errors: "refused failed", sessions: "ssh rdp remote recordings console", links: "director federation peer stacks",
+};
+interface Hit { label: string; to: string; help: string; words: string }
+
+/** Search over the Admin pages and Settings sections (name, help line and related words); Enter opens the first match. */
+function AdminSearch({ pages }: { pages: readonly { path: string; label: string; help: string }[] }) {
+  const nav = useNavigate();
+  const hits: Hit[] = [
+    ...pages.map((p) => ({ label: p.label, to: `/admin/${p.path}`, help: p.help, words: PAGE_WORDS[p.path] ?? "" })),
+    ...(pages.some((p) => p.path === "settings")
+      ? GROUPS.map((g) => ({ label: `Settings: ${g.label}`, to: `/admin/settings?section=${g.key}`, help: g.help, words: "" })) : []),
+  ];
+  const match = (h: Hit, q: string) => q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => `${h.label} ${h.help} ${h.words}`.toLowerCase().includes(w));
+  return (
+    <Autocomplete<Hit> size="small" options={hits} sx={{ m: 1 }} blurOnSelect clearOnBlur value={null}
+      filterOptions={(o, st) => o.filter((h) => match(h, st.inputValue))}
+      getOptionLabel={(h) => h.label} isOptionEqualToValue={(a, b) => a.to === b.to}
+      onChange={(_, h) => { if (h) nav(h.to); }} autoHighlight noOptionsText="No admin page matches"
+      renderOption={(props, h) => (
+        <li {...props} key={h.to}><Box><Typography variant="body2">{h.label}</Typography>
+          <Typography variant="caption" color="text.secondary">{h.help}</Typography></Box></li>
+      )}
+      renderInput={(params) => <TextField {...params} placeholder="Search admin pages" />} />
+  );
+}
+
 export default function AdminLayout() {
   const { me } = useAuth();
   const location = useLocation();
@@ -54,6 +88,7 @@ export default function AdminLayout() {
     <Box sx={{ display: "flex", gap: 3, alignItems: "flex-start" }}>
       <Paper variant="outlined" sx={{ width: 220, flexShrink: 0, position: "sticky", top: 16 }}>
         <Typography variant="overline" sx={{ px: 2, pt: 1, display: "block", color: "text.secondary" }}>Admin</Typography>
+        <AdminSearch pages={pages} />
         <List dense disablePadding>
           {pages.map((p) => (
             <ListItemButton key={p.path} component={RouterLink} to={`/admin/${p.path}`} selected={current === p.path}
