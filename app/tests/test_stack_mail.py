@@ -204,3 +204,41 @@ def test_the_supervisor_restarts_mailpit_when_the_options_change(tmp_path):
     finally:
         proc.terminate()
         proc.wait(timeout=15)
+
+
+# --- Planning_User-Email U1 and U2 ---
+
+def test_forwarded_users_join_the_relay_list():
+    env, _ = stack_mail.render(_cfg(relay=True, host="mx.example.com", allow=["@corp.example"]), "", ["adm.jesse@jlm.abq"])
+    assert r"adm\.jesse@jlm\.abq" in env and "corp" in env
+    env, _ = stack_mail.render(_cfg(relay=True, host="mx.example.com"), "", ["a@b.example"])
+    assert "MP_SMTP_RELAY_MATCHING" in env
+    env, _ = stack_mail.render(_cfg(relay=True, host="mx.example.com"), "", [])
+    assert "MP_SMTP_RELAY_MATCHING" not in env
+
+
+def test_admin_sets_an_address_that_sign_in_keeps(client):
+    _admin_session(client)
+    from labape.db import session_factory
+    from labape.models import User
+    with session_factory()() as db:
+        appsettings.put(db, "stack_mail", appsettings.StackMailSettings(internal_domain="Jlm.abq."))
+        u = User(provider="oidc", subject="s1", username="adm.jesse", groups=[])
+        db.add(u)
+        db.commit()
+        uid = u.id
+        assert appsettings.get(db, "stack_mail").internal_domain == "jlm.abq"
+        assert stack_mail.default_address(db, "adm.jesse") == "adm.jesse@jlm.abq"
+        assert stack_mail.default_address(db, "bad name") == ""
+    r = client.put(f"/api/admin/users/{uid}/mail", json={"forward_mail": True})
+    assert r.status_code == 409                      # no address yet
+    assert client.put(f"/api/admin/users/{uid}/mail", json={"email": "nope"}).status_code == 422
+    r = client.put(f"/api/admin/users/{uid}/mail", json={"email": "Jesse@Example.com", "forward_mail": True})
+    assert r.status_code == 200 and r.json()["forward_mail"] is True
+    with session_factory()() as db:
+        assert stack_mail.forwarded_addresses(db) == ["jesse@example.com"]
+        assert db.get(User, uid).email_locked
+    r = client.put(f"/api/admin/users/{uid}/mail", json={"email": "", "forward_mail": False})
+    with session_factory()() as db:
+        u = db.get(User, uid)
+        assert not u.email_locked and u.email == "adm.jesse@jlm.abq" and stack_mail.forwarded_addresses(db) == []

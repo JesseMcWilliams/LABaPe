@@ -2,14 +2,14 @@
 // LABaPe (no sessions, no personal tokens) without touching the sign-in provider.
 import { useCallback, useEffect, useState } from "react";
 import {
-  Alert, Chip, FormControlLabel, Stack, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField,
+  Alert, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Stack, Switch, Table, TableBody, TableCell, TableHead, TableRow, TextField,
   Typography,
 } from "@mui/material";
 import { api, fmtTime } from "../api";
 import { ActionButton } from "../components/Confirm";
 
 interface UserRow {
-  id: number; username: string; display_name: string; email: string; provider: string; groups: string[]; roles: string[];
+  id: number; username: string; display_name: string; email: string; email_locked: boolean; forward_mail: boolean; provider: string; groups: string[]; roles: string[];
   last_login: string | null; disabled: boolean; disabled_at: string | null; disabled_reason: string;
   active_tokens: number; open_sessions: number;
 }
@@ -28,6 +28,13 @@ export default function Users() {
     api.get<UserList>(`/api/admin/users?${params}`).then((d) => { setData(d); setError(""); }, (e) => setError(e.message));
   }, [q, onlyDisabled, offset]);
   useEffect(() => { load(); }, [load]);
+
+  const [editing, setEditing] = useState<UserRow | null>(null);
+  const [addr, setAddr] = useState("");
+  const [fwd, setFwd] = useState(false);
+  const edit = (u: UserRow) => { setEditing(u); setAddr(u.email_locked ? u.email : ""); setFwd(u.forward_mail); };
+  const saveMail = () => editing && api.put(`/api/admin/users/${editing.id}/mail`, { email: addr.trim(), forward_mail: fwd })
+    .then(() => { setEditing(null); load(); }, (e) => setError(e.message));
 
   const act = (u: UserRow, what: "disable" | "enable") =>
     api.post(`/api/admin/users/${u.id}/${what}`, {}).then(load, (e) => setError(e.message));
@@ -62,6 +69,7 @@ export default function Users() {
                 {u.username}
                 <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
                   {[u.display_name !== u.username ? u.display_name : "", u.email].filter(Boolean).join(" · ")}
+                  {u.forward_mail && " (forwarded outside)"}
                 </Typography>
               </TableCell>
               <TableCell>{u.roles.join(", ") || "none"}</TableCell>
@@ -75,6 +83,7 @@ export default function Users() {
                   : <Chip size="small" label="active" />}
               </TableCell>
               <TableCell align="right">
+                <ActionButton size="small" tip="Set this user's email address and whether the stack forwards their mail outside" onClick={() => edit(u)}>Email</ActionButton>
                 {u.disabled
                   ? <ActionButton size="small" tip="Let this account sign in and use LABaPe again" onClick={() => act(u, "enable")}>Enable</ActionButton>
                   : <ActionButton size="small" color="warning" tip="Stop its sessions and revoke its personal tokens"
@@ -87,6 +96,25 @@ export default function Users() {
           {data && data.users.length === 0 && <TableRow><TableCell colSpan={7}>No users.</TableCell></TableRow>}
         </TableBody>
       </Table>
+      <Dialog open={editing !== null} onClose={() => setEditing(null)} fullWidth maxWidth="sm">
+        <DialogTitle>Email for {editing?.username}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            <TextField size="small" label="Email address" value={addr} onChange={(e) => setAddr(e.target.value)}
+              helperText="Kept when they sign in. Blank: go back to the sign-in provider's address, or the internal domain's (Admin -> Mail)." />
+            <FormControlLabel label="Forward this user's mail outside"
+              control={<Switch checked={fwd} onChange={(e) => setFwd(e.target.checked)} />} />
+            <Typography variant="caption" color="text.secondary">
+              Forwarding sends mail for this address through the mail relay on Admin -> Mail (turn the relay on there); without it
+              the mail stays in the stack's Mailpit.
+            </Typography>
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setEditing(null)}>Cancel</Button>
+          <Button variant="contained" onClick={saveMail}>Save</Button>
+        </DialogActions>
+      </Dialog>
       {data && data.total > PAGE && (
         <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           <ActionButton size="small" tip="Previous page" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>Previous</ActionButton>

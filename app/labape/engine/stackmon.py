@@ -193,6 +193,11 @@ def self_checks(db: Session) -> dict:
         out["databases"]["labape"] = db.execute(text("SELECT pg_database_size(current_database())")).scalar()
     except Exception:  # noqa: BLE001 — SQLite in tests
         pass
+    from .. import internaldns
+    try:
+        out["dns"] = internaldns.health(db)       # None: not set up
+    except Exception:  # noqa: BLE001 — never lets a probe stop the other self-checks
+        out["dns"] = None
     from .. import syslogstack
     if syslogstack.present():
         try:
@@ -286,6 +291,9 @@ def evaluate(db: Session, now: dt.datetime | None = None) -> dict[str, tuple[int
                     add(h, "warning", f"no full stack backup in the last {cfg.backup_hours} hours", "stack-backup")
                 elif not sb.get("ok"):
                     add(h, "error", f"the latest full stack backup ({sb.get('archive')}) failed its check", "stack-backup-check")
+            dnsh = me.get("dns") or {}
+            if dnsh and not dnsh.get("ok", True):
+                add(h, "error", f"the internal DNS at {dnsh.get('address')} isn't answering ({dnsh.get('error') or 'no answer'})", "dns")
             for name, c in (me.get("certs") or {}).items():
                 if cert_due(c, now, cfg.cert_days):
                     expired = dt.datetime.fromisoformat(c["expires"]) <= now

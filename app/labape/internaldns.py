@@ -93,28 +93,41 @@ def domain() -> str:
     return "lab"
 
 
-_ad_cache: tuple[float, list[dict]] | None = None
+_scan_cache: tuple[float, list[dict], dict[int, dict[str, str]]] | None = None
 
 
-def ad_zones(db: Session, fresh: bool = False) -> list[dict]:
-    """The Active Directory domains of non-destroyed environments with a domain controller whose address is known:
-    [{domain, servers, environment}]. Two environments with the same domain name: the older one is used (a lab that
-    reuses a name is still one zone). Read from each environment's inventory in the secret store, so kept for five minutes."""
-    global _ad_cache
-    if not fresh and _ad_cache and time.monotonic() - _ad_cache[0] < 300:
-        return _ad_cache[1]
+def _scan(db: Session, fresh: bool = False) -> tuple[list[dict], dict[int, dict[str, str]]]:
+    """(AD zones, VM addresses by environment id), read from each environment's inventory in the secret store, so
+    kept for five minutes. The zones are the Active Directory domains of non-destroyed environments with a domain
+    controller whose address is known: [{domain, servers, environment}]; two environments with the same domain
+    name: the older one is used (a lab that reuses a name is still one zone). The addresses are every VM's
+    `ansible_host`, which is where a DHCP VM's found address lands (a static one is also in `ip_allocations`)."""
+    global _scan_cache
+    if not fresh and _scan_cache and time.monotonic() - _scan_cache[0] < 300:
+        return _scan_cache[1], _scan_cache[2]
     from .engine.vmaccess import _group, _hosts, _inventory
     from .remote import domain_names
     zones: dict[str, dict] = {}
+    vms: dict[int, dict[str, str]] = {}
     for env in db.scalars(select(Environment).where(Environment.status != "destroyed").order_by(Environment.id)):
         try:
             inv = _inventory(db, env)
-            domain = domain_names(db, env)[1].strip().lower().rstrip(".")
         except Exception:  # noqa: BLE001 — a store hiccup leaves this environment out until the next read
+            continue
+        hosts = _hosts(inv)
+        found: dict[str, str] = {}
+        for name, h in hosts.items():
+            try:
+                found[str(name)] = _ip(str((h or {}).get("ansible_host") or ""), str(name))
+            except DnsError:
+                pass                                   # a host name, or nothing found yet
+        vms[env.id] = found
+        try:
+            domain = domain_names(db, env)[1].strip().lower().rstrip(".")
+        except Exception:  # noqa: BLE001
             continue
         if not domain or not NAME_RE.match(domain) or domain in zones:
             continue
-        hosts = _hosts(inv)
         alloc = {a.vm_name: a.address for a in db.scalars(select(IpAllocation).where(IpAllocation.environment_id == env.id))}
         servers = []
         for name in sorted(_group(inv, "domain_controller")):
@@ -126,11 +139,15 @@ def ad_zones(db: Session, fresh: bool = False) -> list[dict]:
         if servers:
             zones[domain] = {"domain": domain, "servers": servers, "environment": env.name}
     out = list(zones.values())
-    _ad_cache = (time.monotonic(), out)
-    return out
+    _scan_cache = (time.monotonic(), out, vms)
+    return out, vms
 
 
-def records(db: Session) -> list[dict]:
+def ad_zones(db: Session, fresh: bool = False) -> list[dict]:
+    return _scan(db, fresh)[0]
+
+
+def records(db: Session, fresh: bool = False) -> list[dict]:
     """Every name the resolver answers: {name, address, source, note}; a name appears once (the first source wins)."""
     c = config(db)
     stack = c["address"]
@@ -151,6 +168,15 @@ def records(db: Session) -> list[dict]:
         env = envs.get(a.environment_id)
         if env is not None and env.status != "destroyed":
             add(f"{a.vm_name}.{env.name}.{dom}".lower(), a.address, "environment", f"VM {a.vm_name} of {env.name}")
+    try:                                               # DHCP VMs: the address LABaPe found (the inventory's ansible_host)
+        found = _scan(db, fresh)[1]
+    except Exception:  # noqa: BLE001 — the secret store is down: the allocated names above still answer
+        found = {}
+    for env_id, vms in found.items():
+        env = envs.get(env_id)
+        for vm, addr in sorted(vms.items()):
+            if env is not None:
+                add(f"{vm}.{env.name}.{dom}".lower(), addr, "environment", f"VM {vm} of {env.name} (found address)")
     for m in c["manual"]:
         add(m["name"], m["address"], "manual", m.get("note", ""))
     return list(out.values())
@@ -196,9 +222,47 @@ def sync(db: Session, fresh: bool = False) -> bool:
     c = config(db)
     if not c["enabled"] or not c["address"]:
         return False
-    a = _write("hosts", hosts_text(records(db)))
+    a = _write("hosts", hosts_text(records(db, fresh)))
     b = _write("Corefile", corefile_text(c, ad_zones(db, fresh) if c["forward_ad"] else []))
     return a or b
+
+
+def probe(address: str, name: str, timeout: float = 3.0) -> dict:
+    """Ask the resolver at `address` (UDP 53) for `name`'s A record: {ok, error}. ok means it answered with the
+    same query id, no error code and at least one answer (a monitoring row, Planning_Internal-DNS D1b)."""
+    import secrets
+    import socket
+    import struct
+    qid = secrets.randbits(16)
+    q = struct.pack(">HHHHHH", qid, 0x0100, 1, 0, 0, 0)
+    for label in name.rstrip(".").split("."):
+        q += bytes([len(label)]) + label.encode("idna")
+    q += b"\x00" + struct.pack(">HH", 1, 1)
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.settimeout(timeout)
+            s.sendto(q, (address, 53))
+            data, _ = s.recvfrom(1500)
+    except (OSError, UnicodeError) as exc:
+        return {"ok": False, "error": str(exc)[:200] or "no answer"}
+    if len(data) < 12:
+        return {"ok": False, "error": "a short answer"}
+    rid, flags, _, answers = struct.unpack(">HHHH", data[:8])
+    if rid != qid:
+        return {"ok": False, "error": "the answer is for another query"}
+    if flags & 0xF or not answers:
+        return {"ok": False, "error": f"{name} wasn't answered (code {flags & 0xF}, {answers} answers)"}
+    return {"ok": True, "error": ""}
+
+
+def health(db: Session) -> dict | None:
+    """None when the resolver isn't set up; else {enabled, ok, error, address} from a query for one of its own names."""
+    c = config(db)
+    if not c["enabled"] or not c["address"]:
+        return None
+    recs = records(db)
+    r = probe(c["address"], recs[0]["name"]) if recs else {"ok": True, "error": ""}
+    return {"address": c["address"], **r}
 
 
 def tick(db: Session) -> None:

@@ -81,6 +81,20 @@ def test_containers_self_checks_and_peers(client, monkeypatch):
         assert not any("restarted" in v[2] for v in later.values())
 
 
+def test_internal_dns_that_stops_answering_is_an_alert(client):
+    _admin_session(client)
+    _host(client)
+    with session_factory()() as db:
+        h = _setup(db, role="both")
+        db.merge(StackStatus(kvm_host_id=h.id, data={"self": {"dns": {"address": "10.0.0.2", "ok": False, "error": "timed out"}}}))
+        db.commit()
+        msgs = {v[2]: v[1] for v in stackmon.evaluate(db, NOW).values()}
+        assert msgs["kvm1: the internal DNS at 10.0.0.2 isn't answering (timed out)"] == "error"
+        db.merge(StackStatus(kvm_host_id=h.id, data={"self": {"dns": {"address": "10.0.0.2", "ok": True, "error": ""}}}))
+        db.commit()
+        assert not any("internal DNS" in v[2] for v in stackmon.evaluate(db, NOW).values())
+
+
 def test_alerts_start_update_and_clear_once(client):
     _admin_session(client)
     with session_factory()() as db:

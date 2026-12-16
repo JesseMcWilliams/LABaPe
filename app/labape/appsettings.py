@@ -217,6 +217,13 @@ class StackMailSettings(BaseModel):
     override_from: str = Field(default="", max_length=255)          # replaces the From address (some relays need it)
     keep_messages: int = Field(default=5000, ge=100, le=100000)
     keep_days: int = Field(default=30, ge=1, le=3650)
+    # Planning_User-Email U1: a user who signs in with no address gets username@internal_domain (empty: no default).
+    internal_domain: str = Field(default="", max_length=253, pattern=r"^([A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*)?$")
+
+    @field_validator("internal_domain", mode="before")
+    @classmethod
+    def _domain(cls, v):
+        return v.strip().lower().strip(".") if isinstance(v, str) else v
 
     @field_validator("username", "override_from")
     @classmethod

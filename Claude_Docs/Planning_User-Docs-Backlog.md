@@ -6,3 +6,5 @@ User-visible changes not yet covered in `User_Docs/`. One line each; remove a li
 - Dashboard temperature chart (Web-Interface-Guide, the dashboard).
 - Admin -> What's new, the dashboard banner, the notification rule switch, and what the update's catch-up does (design §94): Admin guide §9 (Updating).
 - NVMe drives and smartctl older than 7.4: the new warning on the Self-tests page and the `SmartctlBackports` installer answer (Admin guide, Self-tests).
+- Admin -> Users -> Email (set a user's address, forward their mail outside) and Admin -> Mail -> Internal email domain (Admin guide, Users and Mail); `deploy.sh --mail-host` for Authentik's mail (Install guide, Authentik).
+- Admin -> DNS: DHCP VMs get names at their found address, and the alert when the resolver stops answering (Admin guide §26).
