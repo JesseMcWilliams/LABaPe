@@ -76,6 +76,7 @@ IMAGES = [
     ("postgres:17.11-alpine", "LABaPe's database, the syslog collector's and Conjur's", "PostgreSQL", "container/compose.yaml", "Three separate containers."),
     ("axllent/mailpit:v1.31.5", "The stack's mail server: catches LABaPe's email, web page for admins at /mail/, optional forwarding", "MIT", "container/compose.yaml", "Alpine-based; run through container/mailpit/supervise.sh, which restarts it when Admin → Mail changes its options. Not published on the host."),
     ("coredns/coredns:1.12.4", "The stack's internal DNS (optional, the dns profile)", "Apache-2.0", "container/compose.yaml", "Answers from a hosts file LABaPe writes; forwards the rest."),
+    ("stalwartlabs/stalwart:v1.3.1", "The stack's mailbox server (optional, the mailbox profile)", "AGPL-3.0-only", "container/compose.yaml", "IMAP/SMTP mailboxes for the internal domain; managed over JMAP (design §95). Enterprise-licensed features are not used."),
     ("code.forgejo.org/forgejo/runner:12.13.3", "Forgejo Actions runner (optional, the runner profile)", "MIT", "container/compose.yaml", "Jobs run in its own container with no Docker socket."),
     ("codeberg.org/forgejo/forgejo:15.0.13-rootless", "Forgejo, git hosting for the stack (LTS release line)", "GPL-3.0-or-later", "container/compose.yaml", "Runs as the service user; its database is in the stack's PostgreSQL."),
     ("openbao/openbao:2.7.1", "The secret store (platform secrets, environment secrets, VM sign-in)", "MPL-2.0", "container/compose.yaml", ""),

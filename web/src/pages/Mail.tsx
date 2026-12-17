@@ -6,6 +6,7 @@ import { Alert, Button, Checkbox, FormControlLabel, MenuItem, Paper, Radio, Radi
 import { Link as RouterLink } from "react-router-dom";
 import { api } from "../api";
 import { Field } from "../forms";
+import MailboxSection from "./MailboxSection";
 
 interface Status {
   available: boolean; reachable: boolean; version: string; messages: number; unread: number; database_bytes: number;
@@ -134,6 +135,8 @@ export default function Mail() {
           </Stack>
         </Stack>
       </Paper>
+
+      <MailboxSection stackAddress={status.stack_address} />
 
       <Paper variant="outlined" sx={{ p: 2 }}>
         <Stack spacing={1.5}>

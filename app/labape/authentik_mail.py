@@ -40,7 +40,8 @@ def sync(db: Session, user: User) -> str:
         r.raise_for_status()
         found = [u for u in r.json().get("results", []) if str(u.get("username", "")).lower() == user.username.lower()]
         if not found:
-            return f"Authentik has no account {user.username}."
+            return (f"Authentik has no account {user.username}, or the elevated account authentik-rotator can't see it "
+                    "(it is usually allowed to manage akadmin only: give it permission to change users, or set the address in Authentik).")
         if str(found[0].get("email", "")).lower() == user.email.lower():
             return ""
         r = httpx.patch(f"{base}/api/v3/core/users/{found[0]['pk']}/", json={"email": user.email},

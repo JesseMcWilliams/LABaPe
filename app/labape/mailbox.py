@@ -1,0 +1,445 @@
+"""The stack's mailbox server, Stalwart (Planning_Mail-Server M2b-M2d, design §95).
+
+Mailpit stays the stack's test inbox (design §52). Stalwart (compose service `labape-mailbox`, profile `mailbox`, off until
+Admin -> Mail sets it up) gives each user whose address is in the stack's internal domain a real mailbox, read over IMAPS
+and sent through submission. LABaPe manages it through Stalwart's JMAP management API:
+
+- **Set-up:** the update agent starts the container; the first time, LABaPe signs in with a one-off recovery password (a
+  file the compose service reads), runs `x:Bootstrap/set` and keeps the permanent administrator's secret, which the
+  server returns once, in the secret store.
+- **Every few minutes in the worker:** the platform CA's certificate, one account per user (a random password nobody
+  knows: people sign in with an app password that LABaPe creates and shows once, or with OIDC), a `postmaster` account that
+  receives the catch-all, and a Sieve forward script for users with a forward-to address.
+"""
+from __future__ import annotations
+
+import base64
+import datetime as dt
+import logging
+import os
+import re
+import secrets
+import time
+from pathlib import Path
+
+import httpx
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import appsettings, update
+from .models import Setting, User
+from .security import get_secret, put_secret
+
+log = logging.getLogger(__name__)
+KEY = "mailbox"
+STATUS_KEY = "mailbox_status"
+ADMIN_SECRET = "mailbox/admin"
+SERVICE = "labape-mailbox"
+SCRIPT = "labape-forward"
+EVERY_SECONDS = 120
+USING = ["urn:ietf:params:jmap:core", "urn:stalwart:jmap"]
+CERT_DAYS = 30
+RENEW_DAYS = 10
+_last = 0.0
+
+
+class MailboxError(RuntimeError):
+    pass
+
+
+def url() -> str:
+    return os.environ.get("LABAPE_MAILBOX_URL", f"http://{SERVICE}:8080").rstrip("/")
+
+
+def available() -> bool:
+    """This stack's compose file knows the mailbox service (its address is set); a CLI or test install doesn't."""
+    return bool(os.environ.get("LABAPE_MAILBOX_URL"))
+
+
+def recovery_file() -> Path:
+    return update.folder() / "mailbox" / "recovery.env"
+
+
+# --- settings -------------------------------------------------------------------------------
+
+def config(db: Session) -> dict:
+    row = db.get(Setting, KEY)
+    c = dict(row.value or {}) if row else {}
+    return {"enabled": bool(c.get("enabled", False)), "hostname": c.get("hostname", ""), "bootstrapped": bool(c.get("bootstrapped", False)),
+            "restarted": bool(c.get("restarted", False)),
+            "catch_all": bool(c.get("catch_all", True)), "bind": c.get("bind", "")}
+
+
+def save(db: Session, c: dict) -> None:
+    row = db.get(Setting, KEY)
+    if row is None:
+        db.add(Setting(key=KEY, value=c))
+    else:
+        row.value = c
+    db.commit()
+
+
+def domain(db: Session) -> str:
+    return appsettings.get(db, "stack_mail").internal_domain.strip().lower()
+
+
+def default_hostname(db: Session) -> str:
+    d = domain(db)
+    return f"mail.{d}" if d else ""
+
+
+def check_hostname(name: str) -> str:
+    name = name.strip().lower()
+    if not re.fullmatch(r"([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]*[a-z0-9])?", name):
+        raise MailboxError("the mail server's name must be a host name such as mail.example.test")
+    return name
+
+
+# --- JMAP -----------------------------------------------------------------------------------
+
+class Jmap:
+    """Stalwart's management API: JMAP with its own `x:` object types, HTTP Basic."""
+
+    def __init__(self, user: str, password: str, base: str | None = None, timeout: float = 20):
+        self.base = (base or url()).rstrip("/")
+        self.auth = "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()
+        self.timeout = timeout
+        self._account = ""
+
+    def _post(self, body: dict) -> dict:
+        try:
+            r = httpx.post(f"{self.base}/jmap/", json=body, headers={"Authorization": self.auth}, timeout=self.timeout)
+        except httpx.HTTPError as exc:
+            raise MailboxError(f"the mail server didn't answer: {exc}") from exc
+        if r.status_code == 401:
+            raise MailboxError("the mail server refused LABaPe's administrator login")
+        if r.status_code >= 400:
+            raise MailboxError(f"the mail server answered {r.status_code}: {r.text[:200]}")
+        return r.json()
+
+    def account(self) -> str:
+        if not self._account:
+            try:
+                r = httpx.get(f"{self.base}/jmap/session", headers={"Authorization": self.auth}, timeout=self.timeout)
+            except httpx.HTTPError as exc:
+                raise MailboxError(f"the mail server didn't answer: {exc}") from exc
+            if r.status_code == 401:
+                raise MailboxError("the mail server refused LABaPe's administrator login")
+            r.raise_for_status()
+            s = r.json()
+            self._account = (s.get("primaryAccounts") or {}).get("urn:ietf:params:jmap:mail") or next(iter(s["accounts"]))
+        return self._account
+
+    def call(self, method: str, args: dict, account: str | None = None) -> dict:
+        """One method; raises on a JMAP error and returns its arguments."""
+        data = self._post({"using": USING, "methodCalls": [[method, {"accountId": account or self.account(), **args}, "0"]]})
+        name, out = data["methodResponses"][0][0], data["methodResponses"][0][1]
+        if name == "error":
+            raise MailboxError(f"{method}: {out.get('type')} {out.get('description', '')}".strip())
+        return out
+
+    def get(self, obj: str, account: str | None = None, ids=None, properties: list[str] | None = None) -> list[dict]:
+        args: dict = {"ids": ids}
+        if properties:
+            args["properties"] = properties
+        return self.call(f"{obj}/get", args, account).get("list", [])
+
+    def set(self, obj: str, account: str | None = None, **parts) -> dict:
+        """create / update / destroy; a rejected item raises with the server's reason."""
+        out = self.call(f"{obj}/set", {k: v for k, v in parts.items() if v}, account)
+        for kind in ("notCreated", "notUpdated", "notDestroyed"):
+            for key, err in (out.get(kind) or {}).items():
+                raise MailboxError(f"{obj} {key}: {err.get('type')} {err.get('description', '')} {err.get('properties', '')}".strip())
+        return out
+
+
+def admin_login(db: Session, c: dict | None = None) -> Jmap:
+    c = c or config(db)
+    secret = get_secret(db, ADMIN_SECRET)
+    if not secret or not c["hostname"]:
+        raise MailboxError("the mail server isn't set up yet")
+    return Jmap(f"admin@{domain(db)}", secret)
+
+
+# --- agent ----------------------------------------------------------------------------------
+
+def queue(op: str, actor: str, **extra) -> dict:
+    if op not in ("enable", "disable", "restart"):
+        raise MailboxError(f"unknown operation {op!r}")
+    if not update.agent_installed():
+        raise MailboxError("the update agent isn't installed on this host: run `docker compose --profile mailbox up -d labape-mailbox` in container/")
+    if update.busy():
+        raise MailboxError("the update agent is busy with something else; try again when it has finished")
+    return update.write_request("mailbox", op, actor, **extra)
+
+
+def _write_recovery() -> None:
+    f = recovery_file()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_name(f.name + ".tmp")
+    tmp.write_text(f"STALWART_RECOVERY_ADMIN=admin:{secrets.token_urlsafe(24)}\n", encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, f)
+
+
+def _recovery_password() -> str | None:
+    try:
+        for line in recovery_file().read_text(encoding="utf-8").splitlines():
+            if line.startswith("STALWART_RECOVERY_ADMIN=admin:"):
+                return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return None
+
+
+def enable(db: Session, actor: str, hostname: str = "", bind: str = "") -> dict:
+    d = domain(db)
+    if not d:
+        raise MailboxError("set the internal email domain first (Admin -> Mail)")
+    c = config(db)
+    name = check_hostname(hostname or c["hostname"] or default_hostname(db))
+    if bind and not re.fullmatch(r"(\d{1,3}\.){3}\d{1,3}", bind):
+        raise MailboxError("the address to listen on must be an IPv4 address")
+    if not c["bootstrapped"]:
+        _write_recovery()
+    req = queue("enable", actor, **({"address": bind} if bind else {}))
+    save(db, {**c, "enabled": True, "hostname": name, "bind": bind or c["bind"]})
+    return req
+
+
+def disable(db: Session, actor: str) -> dict:
+    req = queue("disable", actor)
+    save(db, {**config(db), "enabled": False})
+    return req
+
+
+# --- the server's own state ------------------------------------------------------------------
+
+def bootstrap(db: Session) -> bool:
+    """First start: configure the server with its name and domain; keeps the permanent administrator's secret.
+    True once it is done (or was)."""
+    c = config(db)
+    if c["bootstrapped"]:
+        return True
+    pw = _recovery_password()
+    if not pw:
+        raise MailboxError("no recovery password for the first sign-in: switch the mail server off and on again")
+    j = Jmap("admin", pw)
+    out = j.call("x:Bootstrap/set", {"update": {"singleton": {
+        "defaultHostname": c["hostname"], "defaultDomain": domain(db),
+        "requestTlsCertificate": False, "generateDkimKeys": False}}})
+    bad = (out.get("notUpdated") or {}).get("singleton")
+    if bad:
+        hint = (" Stalwart only takes a domain whose last label is a registered top-level domain or one of .local, .lan, .internal, .test, "
+                ".example, .corp: change the internal email domain.") if "domain" in str(bad.get("description", "")).lower() else ""
+        raise MailboxError(f"the mail server refused its settings: {bad.get('description', bad.get('type', ''))}.{hint}")
+    got = (out.get("updated") or {}).get("singleton") or {}
+    if not got.get("secret"):
+        raise MailboxError("the mail server didn't return its administrator's secret (already set up by hand?)")
+    put_secret(db, ADMIN_SECRET, got["secret"])
+    save(db, {**c, "bootstrapped": True, "restarted": False})
+    try:
+        recovery_file().unlink()
+    except OSError:
+        pass
+    return True
+
+
+def _domain_id(j: Jmap, name: str) -> str:
+    for d in j.get("x:Domain", ids=None, properties=["name"]):
+        if d.get("name", "").lower() == name:
+            return d["id"]
+    raise MailboxError(f"the mail server has no domain {name}")
+
+
+def wanted(db: Session) -> dict[str, User]:
+    """account name -> the user: those whose address is in the internal domain and who aren't disabled."""
+    d = domain(db)
+    out: dict[str, User] = {}
+    for u in db.scalars(select(User).where(User.email != "")):
+        local, _, dom = u.email.strip().lower().partition("@")
+        if dom == d and local and re.fullmatch(r"[a-z0-9._%+-]+", local):
+            out.setdefault(local, u)
+    return out
+
+
+def _forward_script(to: str) -> str:
+    return f'require ["copy"];\nredirect :copy "{to}";\n'
+
+
+def sync_accounts(db: Session, j: Jmap, c: dict) -> dict:
+    """Create the missing accounts, keep forwards and the catch-all; returns counts."""
+    dom = domain(db)
+    dom_id = _domain_id(j, dom)
+    existing = {a["name"].lower(): a for a in j.get("x:Account", ids=None, properties=["name", "description", "@type"])
+                if a.get("@type", "User") == "User"}
+    want = wanted(db)
+    if c["catch_all"]:
+        want.setdefault("postmaster", None)       # type: ignore[arg-type]
+    created = 0
+    for name, u in want.items():
+        if name in existing:
+            continue
+        desc = (u.display_name or u.username) if u else "Catch-all (LABaPe)"
+        j.set("x:Account", create={"n": {"@type": "User", "name": name, "domainId": dom_id, "description": desc,
+                                         "credentials": {"0": {"@type": "Password", "secret": secrets.token_urlsafe(32)}}}})
+        created += 1
+    if created:
+        existing = {a["name"].lower(): a for a in j.get("x:Account", ids=None, properties=["name", "@type"]) if a.get("@type", "User") == "User"}
+    forwards = 0
+    for name, u in want.items():
+        acct = existing.get(name)
+        if not acct:
+            continue
+        desired = u.forward_to.strip() if u and u.forward_to and u.disabled_at is None else ""
+        scripts = {s["name"]: s for s in j.get("x:SieveUserScript", account=acct["id"], ids=None, properties=["name", "contents", "isActive"])}
+        cur = scripts.get(SCRIPT)
+        if desired and (not cur or cur.get("contents") != _forward_script(desired) or not cur.get("isActive")):
+            if cur:
+                j.set("x:SieveUserScript", account=acct["id"], update={cur["id"]: {"contents": _forward_script(desired), "isActive": True}})
+            else:
+                j.set("x:SieveUserScript", account=acct["id"], create={"s": {"name": SCRIPT, "isActive": True, "contents": _forward_script(desired)}})
+            forwards += 1
+        elif not desired and cur:
+            j.set("x:SieveUserScript", account=acct["id"], destroy=[cur["id"]])
+            forwards += 1
+        if u and u.disabled_at is not None:         # a disabled user's app passwords stop working
+            ids = [p["id"] for p in j.get("x:AppPassword", account=acct["id"], ids=None, properties=["description"])]
+            if ids:
+                j.set("x:AppPassword", account=acct["id"], destroy=ids)
+    dom_row = j.get("x:Domain", ids=[dom_id], properties=["catchAllAddress"])[0]
+    target = f"postmaster@{dom}" if c["catch_all"] else None
+    if (dom_row.get("catchAllAddress") or None) != target:
+        j.set("x:Domain", update={dom_id: {"catchAllAddress": target}})
+    return {"accounts": len(existing), "created": created, "forwards": forwards}
+
+
+def handles_forward(db: Session) -> bool:
+    """Forwarding is done in the server: the Mailpit copier (mailforward.py) steps aside."""
+    c = config(db)
+    return c["enabled"] and c["bootstrapped"]
+
+
+def create_app_password(db: Session, user: User, description: str = "mail client") -> dict:
+    """A new app password for the user's mailbox; the secret is generated by the server and returned once."""
+    j = admin_login(db)
+    name = next((n for n, u in wanted(db).items() if u.id == user.id), "")
+    if not name:
+        raise MailboxError("this user has no address in the internal domain, so no mailbox")
+    if user.disabled_at is not None:
+        raise MailboxError("this user is disabled")
+    acct = next((a for a in j.get("x:Account", ids=None, properties=["name"]) if a["name"].lower() == name), None)
+    if not acct:
+        sync_accounts(db, j, config(db))
+        acct = next((a for a in j.get("x:Account", ids=None, properties=["name"]) if a["name"].lower() == name), None)
+    if not acct:
+        raise MailboxError("the mailbox doesn't exist yet; try again in a minute")
+    out = j.set("x:AppPassword", account=acct["id"], create={"p": {"description": description[:80]}})
+    made = (out.get("created") or {}).get("p") or {}
+    return {"username": f"{name}@{domain(db)}", "password": made.get("secret", ""), "host": config(db)["hostname"]}
+
+
+# --- certificate ----------------------------------------------------------------------------
+
+def _cert_state(j: Jmap, names: set[str]) -> tuple[str, dt.datetime | None]:
+    for c in j.get("x:Certificate", ids=None, properties=["subjectAlternativeNames", "notValidAfter"]):
+        if set(c.get("subjectAlternativeNames") or []) == names:
+            try:
+                return c["id"], dt.datetime.fromisoformat(c["notValidAfter"].replace("Z", "+00:00"))
+            except (KeyError, ValueError):
+                return c["id"], None
+    return "", None
+
+
+def ensure_certificate(db: Session, j: Jmap, c: dict) -> str:
+    """Issue the server's certificate from the platform CA and give it to Stalwart; renewed 10 days before it ends."""
+    from . import ca, syslogstack
+    if not ca.configured():
+        return "the platform CA isn't set up; the mail server uses its own certificate"
+    names = {c["hostname"], SERVICE, "localhost"}
+    cid, expires = _cert_state(j, names)
+    if cid and expires and expires > dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=RENEW_DAYS):
+        return ""
+    key, csr = syslogstack.make_csr(c["hostname"], sorted(names))
+    chain = ca.sign(csr, hours=CERT_DAYS * 24)
+    body = {"certificate": {"@type": "Text", "value": chain}, "privateKey": {"@type": "Text", "secret": key.decode()}}
+    if cid:                               # a certificate's names and dates come from its PEM: renewing replaces it
+        j.set("x:Certificate", destroy=[cid])
+    j.set("x:Certificate", create={"c": body})
+    j.set("x:Action", create={"r": {"@type": "ReloadTlsCertificates"}})     # new certificates are read only when asked
+    return ""
+
+
+def ensure_settings(j: Jmap) -> None:
+    """An internal-only server has no use for the spam filter, which put every message from an unauthenticated
+    sender (LABaPe's own alerts) into Junk. Settings are read again only when asked."""
+    cur = j.get("x:SpamSettings", ids=["singleton"], properties=["enable"])
+    if cur and cur[0].get("enable"):
+        j.set("x:SpamSettings", update={"singleton": {"enable": False}})
+        j.set("x:Action", create={"r": {"@type": "ReloadSettings"}})
+
+
+# --- status and the worker ---------------------------------------------------------------------
+
+def health(db: Session) -> dict | None:
+    c = config(db)
+    if not c["enabled"]:
+        return None
+    st = db.get(Setting, STATUS_KEY)
+    return dict((st.value if st else {}) or {})
+
+
+def status(db: Session) -> dict:
+    c = config(db)
+    s = health(db) or {}
+    return {"available": available(), "enabled": c["enabled"], "hostname": c["hostname"] or default_hostname(db), "domain": domain(db),
+            "bootstrapped": c["bootstrapped"], "catch_all": c["catch_all"], "bind": c["bind"],
+            "ok": bool(s.get("ok")), "error": s.get("error", ""), "note": s.get("note", ""), "at": s.get("at", ""),
+            "accounts": s.get("accounts", 0), "agent_installed": update.agent_installed()}
+
+
+def _set_status(db: Session, **value) -> None:
+    value["at"] = dt.datetime.now(dt.timezone.utc).isoformat()
+    row = db.get(Setting, STATUS_KEY)
+    if row is None:
+        db.add(Setting(key=STATUS_KEY, value=value))
+    else:
+        row.value = value
+    db.commit()
+
+
+def sync(db: Session) -> dict:
+    """One pass: bootstrap if needed, certificate, accounts. Records the outcome for the page and the self-check."""
+    c = config(db)
+    try:
+        bootstrap(db)
+        c = config(db)
+        if not c.get("restarted"):
+            # Stalwart leaves its bootstrap mode (and opens the mail ports) only after a restart.
+            queue("restart", "system")
+            save(db, {**c, "restarted": True})
+            _set_status(db, ok=False, note="restarting the mail server after its first set-up")
+            return {"ok": False, "error": "restarting"}
+        j = admin_login(db, c)
+        note = ensure_certificate(db, j, c)
+        ensure_settings(j)
+        out = sync_accounts(db, j, c)
+        _set_status(db, ok=True, note=note, **out)
+        return {"ok": True, **out}
+    except (MailboxError, httpx.HTTPError, KeyError, ValueError) as exc:
+        _set_status(db, ok=False, error=str(exc)[:400])
+        return {"ok": False, "error": str(exc)}
+
+
+def tick(db: Session) -> None:
+    global _last
+    if not available() or time.monotonic() - _last < EVERY_SECONDS:
+        return
+    _last = time.monotonic()
+    if not config(db)["enabled"]:
+        return
+    try:
+        sync(db)
+    except Exception:  # noqa: BLE001 — the worker's other work goes on
+        log.exception("mailbox sync failed")
+

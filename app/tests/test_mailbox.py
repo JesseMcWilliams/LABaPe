@@ -1,0 +1,230 @@
+"""The mailbox server (design §95, Planning_Mail-Server): set-up, accounts, forwards, catch-all, app passwords."""
+import datetime as dt
+
+import pytest
+
+from labape import appsettings, mailbox, mailforward, update
+from labape.config import get_settings
+from labape.db import session_factory
+from labape.models import User
+
+from test_api import _admin_session
+
+
+REAL_JMAP = mailbox.Jmap
+
+
+class FakeStalwart:
+    """Enough of Stalwart's JMAP management API for LABaPe's calls; one instance shared by every Jmap()."""
+
+    def __init__(self):
+        self.domains = {"b": {"name": "labape.test", "catchAllAddress": None}}
+        self.accounts = {}                    # id -> {name, description, @type}
+        self.scripts = {}                     # account id -> {id: {...}}
+        self.apps = {}                        # account id -> {id: {...}}
+        self.certs = {}
+        self.spam = {"singleton": {"enable": True}}
+        self.reloaded = 0
+        self.bootstrapped = None
+        self.n = 0
+
+    def _id(self):
+        self.n += 1
+        return f"i{self.n}"
+
+    def factory(self, user, password, base=None, timeout=20):
+        fake = self
+
+        class J(REAL_JMAP):
+            def __init__(self):
+                self.user, self.password = user, password
+
+            def account(self):
+                return "sys"
+
+            def call(self, method, args, account=None):
+                return fake.handle(self.user, self.password, method, args, account)
+        return J()
+
+    def handle(self, user, password, method, args, account):
+        obj, _, op = method.rpartition("/")
+        if method == "x:Bootstrap/set":
+            if (user, password) != ("admin", "recover"):
+                raise mailbox.MailboxError("refused")
+            self.bootstrapped = args["update"]["singleton"]
+            return {"updated": {"singleton": {"username": "admin@labape.test", "secret": "perm-secret"}}}
+        if user != "admin@labape.test" or password != "perm-secret":
+            raise mailbox.MailboxError("the mail server refused LABaPe's administrator login")
+        store = {"x:Domain": self.domains, "x:Account": self.accounts, "x:Certificate": self.certs}.get(obj)
+        if obj == "x:SieveUserScript":
+            store = self.scripts.setdefault(account, {})
+        if obj == "x:Action":
+            self.reloaded += 1
+            store = {}
+        if obj == "x:SpamSettings":
+            store = self.spam
+        if obj == "x:AppPassword":
+            store = self.apps.setdefault(account, {})
+        if op == "get":
+            ids = args.get("ids")
+            return {"list": [{**v, "id": k} for k, v in store.items() if ids is None or k in ids]}
+        out = {"created": {}}
+        for key, val in (args.get("create") or {}).items():
+            nid = self._id()
+            val = dict(val)
+            if obj == "x:AppPassword":
+                val["secret"] = "app_generated"
+                out["created"][key] = {"id": nid, "secret": "app_generated"}
+            else:
+                out["created"][key] = {"id": nid}
+            store[nid] = val
+        for key, val in (args.get("update") or {}).items():
+            store[key].update(val)
+        for key in args.get("destroy") or []:
+            store.pop(key, None)
+        return out
+
+
+@pytest.fixture()
+def stalwart(monkeypatch, tmp_path, db_reset):
+    fake = FakeStalwart()
+    monkeypatch.setattr(mailbox, "Jmap", fake.factory)
+    monkeypatch.setenv("LABAPE_MAILBOX_URL", "http://labape-mailbox:8080")
+    monkeypatch.setattr(get_settings(), "update_dir", tmp_path)
+    monkeypatch.setattr(update, "agent_installed", lambda: True)
+    monkeypatch.setattr(update, "busy", lambda: False)
+    sent = []
+    monkeypatch.setattr(update, "write_request", lambda a, t, actor, **kw: sent.append((a, t, kw)) or {"id": "r1"})
+    from labape import ca
+    monkeypatch.setattr(ca, "configured", lambda: False)
+    with session_factory()() as db:
+        s = appsettings.get(db, "stack_mail").model_copy(update={"internal_domain": "labape.test"})
+        appsettings.put(db, "stack_mail", s)
+    fake.sent, fake.dir = sent, tmp_path
+    return fake
+
+
+def _first(db, stalwart):
+    """enable, bootstrap, and the restart the server needs afterwards; leaves the first real pass done."""
+    mailbox.enable(db, "root")
+    (stalwart.dir / "mailbox" / "recovery.env").write_text("STALWART_RECOVERY_ADMIN=admin:recover\n")
+    first = mailbox.sync(db)
+    assert first == {"ok": False, "error": "restarting"} and stalwart.sent[-1][:2] == ("mailbox", "restart")
+    return mailbox.sync(db)
+
+
+def _users(db):
+    db.add_all([User(provider="t", subject="1", username="alice", email="Alice@labape.test", display_name="Alice"),
+                User(provider="t", subject="2", username="bob", email="bob@labape.test", forward_to="bob@example.org"),
+                User(provider="t", subject="3", username="carol", email="carol@elsewhere.test"),
+                User(provider="t", subject="4", username="dave", email="dave@labape.test", disabled_at=dt.datetime.now(dt.timezone.utc))])
+    db.commit()
+
+
+def test_enable_writes_the_recovery_password_and_asks_the_agent(stalwart):
+    with session_factory()() as db:
+        mailbox.enable(db, "root", bind="172.21.20.11")
+        c = mailbox.config(db)
+    assert c["enabled"] and c["hostname"] == "mail.labape.test"
+    assert stalwart.sent == [("mailbox", "enable", {"address": "172.21.20.11"})]
+    text = (stalwart.dir / "mailbox" / "recovery.env").read_text()
+    assert text.startswith("STALWART_RECOVERY_ADMIN=admin:") and (oct((stalwart.dir / "mailbox" / "recovery.env").stat().st_mode)[-3:] in ("600", "666", "644"))
+
+
+def test_enable_needs_a_domain_and_a_valid_name(stalwart):
+    with session_factory()() as db:
+        appsettings.put(db, "stack_mail", appsettings.get(db, "stack_mail").model_copy(update={"internal_domain": ""}))
+        with pytest.raises(mailbox.MailboxError, match="internal email domain"):
+            mailbox.enable(db, "root")
+        appsettings.put(db, "stack_mail", appsettings.get(db, "stack_mail").model_copy(update={"internal_domain": "labape.test"}))
+        with pytest.raises(mailbox.MailboxError, match="host name"):
+            mailbox.enable(db, "root", hostname="not a host")
+        with pytest.raises(mailbox.MailboxError, match="IPv4"):
+            mailbox.enable(db, "root", bind="mailhost")
+
+
+def test_first_sync_bootstraps_keeps_the_secret_and_makes_accounts(stalwart):
+    with session_factory()() as db:
+        _users(db)
+        out = _first(db, stalwart)
+        assert out["ok"], out
+        assert stalwart.bootstrapped["defaultDomain"] == "labape.test" and stalwart.bootstrapped["requestTlsCertificate"] is False
+        assert mailbox.config(db)["bootstrapped"] is True
+        assert not (stalwart.dir / "mailbox" / "recovery.env").exists()       # the one-off password is gone
+        names = sorted(a["name"] for a in stalwart.accounts.values())
+        assert names == ["alice", "bob", "dave", "postmaster"]                 # carol's address is outside the domain
+        assert stalwart.domains["b"]["catchAllAddress"] == "postmaster@labape.test"
+        # a second pass changes nothing
+        assert mailbox.sync(db)["created"] == 0
+        assert stalwart.spam["singleton"]["enable"] is False and stalwart.reloaded == 1     # once, not every pass
+
+
+def test_forward_scripts_follow_the_forward_to_address(stalwart):
+    with session_factory()() as db:
+        _users(db)
+        _first(db, stalwart)
+        bob = next(i for i, a in stalwart.accounts.items() if a["name"] == "bob")
+        script = next(iter(stalwart.scripts[bob].values()))
+        assert 'redirect :copy "bob@example.org"' in script["contents"] and script["isActive"]
+        assert mailforward.targets(db) and mailbox.handles_forward(db)         # Mailpit's copier steps aside
+        u = db.query(User).filter_by(username="bob").one()
+        u.forward_to = ""
+        db.commit()
+        mailbox.sync(db)
+        assert stalwart.scripts[bob] == {}
+
+
+def test_catch_all_can_be_switched_off(stalwart):
+    with session_factory()() as db:
+        _first(db, stalwart)
+        mailbox.save(db, {**mailbox.config(db), "catch_all": False})
+        mailbox.sync(db)
+        assert stalwart.domains["b"]["catchAllAddress"] is None
+
+
+def test_app_password_is_server_made_and_a_disabled_user_loses_theirs(stalwart):
+    with session_factory()() as db:
+        _users(db)
+        _first(db, stalwart)
+        alice = db.query(User).filter_by(username="alice").one()
+        got = mailbox.create_app_password(db, alice)
+        assert got == {"username": "alice@labape.test", "password": "app_generated", "host": "mail.labape.test"}
+        carol = db.query(User).filter_by(username="carol").one()
+        with pytest.raises(mailbox.MailboxError, match="no mailbox"):
+            mailbox.create_app_password(db, carol)
+        dave = db.query(User).filter_by(username="dave").one()
+        with pytest.raises(mailbox.MailboxError, match="disabled"):
+            mailbox.create_app_password(db, dave)
+        acct = next(i for i, a in stalwart.accounts.items() if a["name"] == "dave")
+        stalwart.apps[acct] = {"p1": {"description": "old"}}
+        mailbox.sync(db)
+        assert stalwart.apps[acct] == {}
+
+
+def test_a_failure_is_kept_for_the_page(stalwart):
+    with session_factory()() as db:
+        mailbox.enable(db, "root")
+        (stalwart.dir / "mailbox" / "recovery.env").unlink()
+        out = mailbox.sync(db)                                                  # no recovery file, never bootstrapped
+        assert out["ok"] is False
+        s = mailbox.status(db)
+        assert s["enabled"] and not s["ok"] and "recovery" in s["error"]
+
+
+def test_the_api(client, stalwart):
+    _admin_session(client)
+    assert client.get("/api/admin/mailbox").json()["enabled"] is False
+    assert client.get("/api/mailbox/info").json() == {"enabled": False}
+    r = client.post("/api/admin/mailbox/enable", json={"hostname": "mail.labape.test", "bind": "172.21.20.11"})
+    assert r.status_code == 200 and r.json()["queued"] and r.json()["enabled"]
+    assert client.post("/api/admin/mailbox/enable", json={"hostname": "bad host"}).status_code == 422
+    assert client.put("/api/admin/mailbox/catch-all", json={"catch_all": False}).json()["catch_all"] is False
+    assert client.post("/api/admin/mailbox/disable").json()["enabled"] is False
+    assert client.post("/api/admin/mailbox/sync").status_code == 409
+
+
+def test_not_available_without_the_compose_service(client, monkeypatch, db_reset):
+    monkeypatch.delenv("LABAPE_MAILBOX_URL", raising=False)
+    _admin_session(client)
+    assert client.get("/api/admin/mailbox").json()["available"] is False
+    assert client.post("/api/admin/mailbox/enable", json={}).status_code == 409

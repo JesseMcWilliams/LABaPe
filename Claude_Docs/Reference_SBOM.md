@@ -19,9 +19,9 @@
 | Not covered | Operating-system ISOs and VM templates you supply (Windows Server, Rocky, Debian); what runs *inside* an environment's VMs beyond section 9; the lab hosts' own operating systems |
 
 Summary: 52 Python, 208 npm, 22 explicitly installed Debian packages
-(of 267 in the worker image and 116 in the syslog image), 15 third-party images,
+(of 267 in the worker image and 116 in the syslog image), 16 third-party images,
 4 engine tools, 5 Ansible collections, 3 OpenTofu providers, 2 Packer plugins.
-CycloneDX components: 309.
+CycloneDX components: 310.
 
 ## 2. How the pieces fit
 
@@ -384,6 +384,7 @@ Licenses across all 208 locked packages: MIT 188, ISC 10, BSD-3-Clause 5, Apache
 | `postgres:17.11-alpine` | sha256:e5d2edd28b1f8d40a0a6c0c9cdc545b19b56a0d5d88f94bc11a97d970d4700d0 | LABaPe's database, the syslog collector's and Conjur's | PostgreSQL | container/compose.yaml | Three separate containers. |
 | `axllent/mailpit:v1.31.5` | sha256:94f6b70c1436defae6799d9ac7ff0eeff9540465b842026d5cdb018f1c0234ea | The stack's mail server: catches LABaPe's email, web page for admins at /mail/, optional forwarding | MIT | container/compose.yaml | Alpine-based; run through container/mailpit/supervise.sh, which restarts it when Admin → Mail changes its options. Not published on the host. |
 | `coredns/coredns:1.12.4` | (tag only) | The stack's internal DNS (optional, the dns profile) | Apache-2.0 | container/compose.yaml | Answers from a hosts file LABaPe writes; forwards the rest. |
+| `stalwartlabs/stalwart:v1.3.1` | (tag only) | The stack's mailbox server (optional, the mailbox profile) | AGPL-3.0-only | container/compose.yaml | IMAP/SMTP mailboxes for the internal domain; managed over JMAP (design §95). Enterprise-licensed features are not used. |
 | `code.forgejo.org/forgejo/runner:12.13.3` | sha256:89b58bbed7d829a0a9f50044440c6d7139df656fdb0e47767c1d7b46e48da3ac | Forgejo Actions runner (optional, the runner profile) | MIT | container/compose.yaml | Jobs run in its own container with no Docker socket. |
 | `codeberg.org/forgejo/forgejo:15.0.13-rootless` | sha256:cbc61d715e12a8306ec1d97f9a518ac030a620abceef8f1f41c035f7444cfa15 | Forgejo, git hosting for the stack (LTS release line) | GPL-3.0-or-later | container/compose.yaml | Runs as the service user; its database is in the stack's PostgreSQL. |
 | `openbao/openbao:2.7.1` | sha256:6d2b93856e3fcf7b18ad855a0b51eaba474dc8b79cf554379ea32034797d2acf | The secret store (platform secrets, environment secrets, VM sign-in) | MPL-2.0 | container/compose.yaml |  |
