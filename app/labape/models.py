@@ -31,6 +31,8 @@ class User(Base):
     disabled_reason: Mapped[str] = mapped_column(String(32), default="")    # provider (the sweep, question 196) | admin
     email_locked: Mapped[bool] = mapped_column(Boolean, default=False)      # an admin set the address: sign-in no longer overwrites it
     forward_mail: Mapped[bool] = mapped_column(Boolean, default=False)      # Mailpit relays this address outside (Planning_User-Email U2)
+    forward_to: Mapped[str] = mapped_column(String(255), default="")        # copy this user's mail to this outside address (U3, admins set it)
+    forward_since: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)   # only mail received after this
 
 
 class RoleBinding(Base):

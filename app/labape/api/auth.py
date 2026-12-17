@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import stack_mail, userstatus
+from .. import authentik_mail, stack_mail, userstatus
 from ..auth import load_providers, provider_enabled
 from ..auth import breakglass
 from ..config import get_settings
@@ -59,6 +59,7 @@ async def callback(provider: str, request: Request, db: Session = Depends(get_db
         user = User(provider=provider, subject=ident.subject, username=ident.username)
         db.add(user)
     user.username = ident.username
+    before = user.email
     if not user.email_locked:                       # an address an admin set stays (Planning_User-Email U1)
         user.email = ident.email or user.email or stack_mail.default_address(db, ident.username)
     user.display_name = ident.display_name
@@ -67,6 +68,8 @@ async def callback(provider: str, request: Request, db: Session = Depends(get_db
     userstatus.enable_after_sign_in(db, user)
     db.commit()
     adopt_subject(db, user)
+    if user.email and user.email != before and not ident.email:
+        authentik_mail.sync(db, user)               # a default address goes to Authentik too (question 245); best effort
     if user.disabled_at is not None:
         raise HTTPException(status_code=403, detail="This account is disabled in LABaPe. Ask an administrator.")
     start_session(request, user)

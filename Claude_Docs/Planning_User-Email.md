@@ -1,6 +1,6 @@
 # Plan: users' internal email addresses and selective forwarding
 
-> **Stage: Planning, partly built.** Asked 2026-12-16 after adm.jesse needed an address (`adm.jesse@jlm.abq`) to finish a Forgejo account. **Built 2026-12-16: U1, U2 and U4** (details in §6). U3 and M2 are not. Questions 245-248.
+> **Stage: Planning, partly built.** Asked 2026-12-16 after adm.jesse needed an address (`adm.jesse@jlm.abq`) to finish a Forgejo account. **Built 2026-12-16: U1, U2, U3, U4 and the Authentik address sync** (details in §6 and §7). M2 is not. Questions 245-248.
 
 ## 1. Decisions so far
 
@@ -53,3 +53,9 @@ U4: Authentik sends mail through Mailpit. M2: the mailbox server (a plan of its 
 - **U2:** a user with `forward_mail` and an address (not disabled) is added to Mailpit's relay match list (`stack_mail.forwarded_addresses`, merged in `apply`). It takes effect when Admin -> Mail's relay is on and set to forward only the listed addresses; with "every recipient" nothing more is needed.
 - **U4:** `tools/authentik-test/deploy.sh --mail-host H [--mail-port 1025] [--mail-from A]` writes `AUTHENTIK_EMAIL__*` into its `.env`. Not passed by the installer yet; Authentik's containers must be able to reach Mailpit's port (Admin -> Mail -> listen).
 - Not seen in a browser; the pages are type-checked only by the image build. Answer to question 245 (does Authentik get the address too) is still open: nothing writes the address to Authentik.
+
+## 7. U3 and the Authentik address (built 2026-12-16, after questions 245-248)
+
+- **U3:** `users.forward_to` and `users.forward_since` (migration 0049), set by admins only (`PUT /api/admin/users/{id}/mail`, field *Copy their mail to*). `mailforward.py`, run by the worker every ~55 s: lists Mailpit's messages, and for one addressed (To or Cc) to a user with a `forward_to`, received after `forward_since` and not tagged `forwarded`, sends the original through Settings -> Email to the outside address and tags it `forwarded`. The copy carries `X-Tags: forwarded`, so a Settings -> Email that points at Mailpit (the default) tags it on arrival and never loops. A failed copy leaves the message untagged and is retried the next minute. The outside address joins Mailpit's relay list. Mail from before the address was set is not copied.
+- **Authentik (question 245):** `authentik_mail.sync` PATCHes `email` on the user's Authentik account, with the elevated account `authentik-rotator` (the directory token stays read-only). It runs when an admin saves the address and when a sign-in gave LABaPe a default one; best effort, the page says why when it couldn't.
+- Not seen live or in a browser. Not done: Bcc recipients (only the headers are read); a message that Mailpit holds beyond its newest 100 isn't seen.

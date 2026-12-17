@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from .. import stack_mail, userstatus
+from .. import authentik_mail, stack_mail, userstatus
 from ..db import get_db
 from ..models import ApiToken, RemoteSession, User, utcnow
 from ..security import Principal, audit, client_ip, require_roles, resolve_roles, subject_key
@@ -25,7 +25,7 @@ router = APIRouter(prefix="/api/admin/users", tags=["users"])
 def _row(db: Session, u: User, tokens: dict[int, int], sessions: dict[str, int]) -> dict:
     return {
         "id": u.id, "username": u.username, "display_name": u.display_name, "email": u.email, "email_locked": bool(u.email_locked),
-        "forward_mail": bool(u.forward_mail), "provider": u.provider,
+        "forward_mail": bool(u.forward_mail), "forward_to": u.forward_to or "", "provider": u.provider,
         "groups": u.groups or [], "roles": sorted(resolve_roles(db, u.username, u.groups or [], subject_key(u))),
         "last_login": u.last_login, "created_at": u.created_at,
         "disabled": u.disabled_at is not None, "disabled_at": u.disabled_at, "disabled_reason": u.disabled_reason,
@@ -83,6 +83,7 @@ def enable_user(user_id: int, request: Request, db: Session = Depends(get_db),
 class MailIn(BaseModel):
     email: str | None = None            # an address sets it (and keeps it at sign-in); "" clears it back to the provider's
     forward_mail: bool | None = None    # Mailpit relays this user's address outside
+    forward_to: str | None = None       # copy their mail to this outside address ("" stops it)
 
 
 @router.put("/{user_id}/mail")
@@ -100,10 +101,18 @@ def set_mail(user_id: int, body: MailIn, request: Request, db: Session = Depends
         u.email = addr or stack_mail.default_address(db, u.username)
     if body.forward_mail is not None:
         u.forward_mail = body.forward_mail
-    if u.forward_mail and not u.email:
+    if body.forward_to is not None:
+        to = body.forward_to.strip()
+        if to and not re.fullmatch(r"[^@\s]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", to):
+            raise HTTPException(status_code=422, detail="The forward-to address is not an email address.")
+        if to.lower() != (u.forward_to or "").lower():
+            u.forward_to, u.forward_since = to, (utcnow() if to else None)     # only mail from now on is copied
+    if (u.forward_mail or u.forward_to) and not u.email:
         raise HTTPException(status_code=409, detail="This user has no address to forward. Set one first.")
     db.commit()
     stack_mail.apply(db)               # Mailpit restarts with the new match list within seconds
+    ak = authentik_mail.sync(db, u) if body.email is not None else ""    # Authentik gets the address too (question 245)
     audit(db, p.username, "user.mail", object_type="user", object_id=u.id,
-          detail={"user": u.username, "email": u.email, "forward": u.forward_mail}, source_ip=client_ip(request))
-    return {"ok": True, "email": u.email, "forward_mail": u.forward_mail}
+          detail={"user": u.username, "email": u.email, "forward": u.forward_mail, "forward_to": u.forward_to}, source_ip=client_ip(request))
+    return {"ok": True, "email": u.email, "forward_mail": u.forward_mail, "forward_to": u.forward_to,
+            "authentik": ak or "updated"}

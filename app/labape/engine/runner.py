@@ -735,6 +735,9 @@ def serve(slots: int | None = None) -> None:
                 from .. import internaldns
                 internaldns.tick(db)               # the internal DNS's hosts file follows the environments (§92)
             with session_factory()() as db:
+                from .. import mailforward
+                mailforward.tick(db)               # copies of users' mail to their outside address (Planning_User-Email U3)
+            with session_factory()() as db:
                 filedist.ensure_primary(db)        # always one primary file host (§29.4)
             stackmon.tick(session_factory())       # stack hosts, peer stacks, alerts (§30)
             with session_factory()() as db:
