@@ -7,6 +7,10 @@ Versions follow `vMAJOR.MINOR.PATCH`; the image is stamped with
 
 ## [Unreleased]
 
+## [0.8.6] - 2026-12-16
+
+Users' email (internal domain, editable address, pass-through forward, a copy to an outside address, and Authentik sending through Mailpit), internal DNS answers for DHCP VMs with a resolver alert, NVMe self-test warnings for old smartmontools, update catch-up with Admin -> What's new, a dashboard temperature chart, Set up Forgejo from Admin -> Forgejo, and per-stack syslog forwarding files.
+
 - **A user's mail can be copied to an outside address (U3), and Authentik gets the address.** Admin -> Users -> Email has *Copy their mail to*: mail that reaches the user's internal address afterwards is copied there within a minute, through Settings -> Email (migration 0049). Saving an address also sets it in Authentik, through the elevated account `authentik-rotator`, so Forgejo and other apps have it.
 - **Users' email addresses (plan `Planning_User-Email.md`, U1, U2, U4).** Admin -> Mail has an *Internal email domain*: a user who signs in with no address gets `username@domain`. Admin -> Users has an *Email* button to set a user's address (kept at sign-in) and to forward their mail outside through the stack's Mailpit relay (migration 0048). `tools/authentik-test/deploy.sh --mail-host` points Authentik's own mail at Mailpit.
 - **Internal DNS answers DHCP VMs and is monitored.** A VM with no static address is answered at the address LABaPe found for it, and the stack raises an alert when its resolver stops answering.
@@ -17,6 +21,7 @@ Versions follow `vMAJOR.MINOR.PATCH`; the image is stamped with
 - **Set up Forgejo from Admin -> Forgejo** on a stack that has none (a stack installed before Forgejo, or one that skipped it): give the name (the page suggests `git.<domain>`) and the update agent adds it to the web certificate, starts Forgejo, makes the break-glass administrator and sets up sign-in. Before this it was a command on the host.
 - **Two stacks that manage the same host each keep their own log forwarding.** A host registered in two stacks (the Director's own host, also watched by another stack) had one forwarding file and certificate folder, so the stack that applied last won and the other one received nothing (the Director got only its containers' logs, none of the host's own). Each stack now writes `90-labape-forward-<its web name>.conf` and `labape-tls-<its web name>/`; an older untagged file is replaced only when it points at the same collector. Turn forwarding off and on for the host once on each stack (or wait for the certificate's renewal) to switch to the new files.
 - **Admin -> Web proxy reads Caddy by itself** the first time it is opened on a stack whose update agent has not read it yet (it showed an empty list until Read again was pressed).
+
 ## [0.8.5] - 2026-12-15
 
 Adds Forgejo git hosting in the stack (sign-in through Authentik, a mirror of LABaPe, environment definitions as a record, a CI runner), a Web proxy page, an internal DNS resolver (including forwarding of AD domains), a host's own mail to another stack's Mailpit, a gentler and clearer secret rotation, the update agent refreshing itself, and drive chart and Admin search improvements. The Admin guide gains sections 24 to 26.
