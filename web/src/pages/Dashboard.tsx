@@ -11,7 +11,6 @@ import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
 import { api, fmtTime } from "../api";
 import Sparkline from "../components/Sparkline";
-import MultiLineChart from "../components/MultiLineChart";
 import type { WhatsNewInfo } from "./WhatsNew";
 import FixDialog, { FixInfo } from "../components/FixDialog";
 import UpdateDialog, { UpdateInfo } from "../components/UpdateDialog";
@@ -112,36 +111,6 @@ function HostCard({ h }: { h: DashHost }) {
           </Box>
         </Box>
       </Stack>
-    </Paper>
-  );
-}
-
-interface Temps { hours: number; hosts: { id: number; name: string; t: string[]; c: (number | null)[] }[] }
-
-// One chart, a line per KVM host (its hottest sensor), for the last day, three days or week.
-function TemperatureChart() {
-  const [hours, setHours] = useState(24);
-  const [d, setD] = useState<Temps | null>(null);
-  useEffect(() => {
-    let live = true;
-    const load = () => api.get<Temps>(`/api/dashboard/temperatures?hours=${hours}`).then((r) => { if (live) setD(r); }, () => undefined);
-    void load();
-    const timer = setInterval(load, 60000);
-    return () => { live = false; clearInterval(timer); };
-  }, [hours]);
-  if (!d || d.hosts.length === 0) return null;
-  const to = Date.now(), from = to - hours * 3600e3;
-  return (
-    <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
-      <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
-        <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Temperatures</Typography>
-        <Box sx={{ flexGrow: 1 }} />
-        {[[24, "24 hours"], [72, "3 days"], [168, "7 days"]].map(([h, label]) => (
-          <Button key={h} size="small" variant={hours === h ? "contained" : "text"} onClick={() => setHours(h as number)}>{label}</Button>
-        ))}
-      </Stack>
-      <MultiLineChart title="Hottest sensor on each KVM host" unit="°C" from={from} to={to}
-        lines={d.hosts.map((h) => ({ name: h.name, points: h.t.map((t, i) => ({ t: new Date(t).getTime(), v: h.c[i] ?? null })) }))} />
     </Paper>
   );
 }
@@ -569,7 +538,6 @@ export default function Dashboard() {
 
       <Box>
         <Typography variant="h6" sx={{ mb: 1 }}>KVM hosts</Typography>
-        <TemperatureChart />
         <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: "wrap" }}>
           {data.hosts.map((h) => <HostCard key={h.id} h={h} />)}
           {data.hosts.length === 0 && <Typography variant="body2" color="text.secondary">No KVM hosts you can use.</Typography>}

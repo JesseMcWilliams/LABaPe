@@ -184,4 +184,6 @@ def test_temperatures_one_line_per_host(client):
     assert [h["id"] for h in r["hosts"]] == [host_id]
     assert r["hosts"][0]["c"] == [61.0, 64.0]                   # the hottest sensor at each reading
     assert client.get("/api/dashboard/temperatures?hours=9999").json()["hours"] == 168
+    assert [h["id"] for h in client.get(f"/api/dashboard/temperatures?host={host_id}").json()["hosts"]] == [host_id]
+    assert client.get(f"/api/dashboard/temperatures?host={host_id + 99}").json()["hosts"] == []
 

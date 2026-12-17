@@ -7,6 +7,7 @@ Versions follow `vMAJOR.MINOR.PATCH`; the image is stamped with
 
 ## [Unreleased]
 
+- **The temperature chart moved to each KVM host's own Dashboard page** (Admin -> KVM hosts -> host -> Dashboard, 24 hours, 3 days or 7 days) from the main dashboard, where v0.8.6 put it. `GET /api/dashboard/temperatures` takes an optional `host`.
 ## [0.8.6] - 2026-12-16
 
 Users' email (internal domain, editable address, pass-through forward, a copy to an outside address, and Authentik sending through Mailpit), internal DNS answers for DHCP VMs with a resolver alert, NVMe self-test warnings for old smartmontools, update catch-up with Admin -> What's new, a dashboard temperature chart, Set up Forgejo from Admin -> Forgejo, and per-stack syslog forwarding files.
