@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import userstatus
+from .. import stack_mail, userstatus
 from ..auth import load_providers, provider_enabled
 from ..auth import breakglass
 from ..config import get_settings
@@ -59,7 +59,8 @@ async def callback(provider: str, request: Request, db: Session = Depends(get_db
         user = User(provider=provider, subject=ident.subject, username=ident.username)
         db.add(user)
     user.username = ident.username
-    user.email = ident.email
+    if not user.email_locked:                       # an address an admin set stays (Planning_User-Email U1)
+        user.email = ident.email or user.email or stack_mail.default_address(db, ident.username)
     user.display_name = ident.display_name
     user.groups = ident.groups
     user.last_login = utcnow()

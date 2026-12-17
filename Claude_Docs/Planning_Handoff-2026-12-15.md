@@ -48,6 +48,10 @@ Migrations: **0046** (`kvm_hosts.alert_mail`, design §93). New agent actions: `
 | Lab clean-up | `Single1` (garagepc) and its 40 GB disk deleted; `docker image prune` and `builder prune` on kvm1 (build cache 78 GB) and pi1; tagged images such as `labape:previous` kept |
 | Tooling | `tools/helpers/lab-live.sh host_exec.sh <host id> '<cmd>'` runs a command on any registered host through OZ's worker (use `sudo -n docker ...`); `lab-live.sh show_api.py` needs a big max-chars for a drive's history. Tests need a venv (`python -m venv`, `pip install -e app pytest requests pywinrm`); the full suite: 793 passed, 4 skipped |
 
+### 1.3 Later still on 2026-12-16 (branch `2026-12-16-user-email-dns-gaps`, not merged)
+
+Users' email U1, U2, U4 ([Planning_User-Email.md](Planning_User-Email.md) §6, migration **0048**) and the DNS gaps (DHCP VMs' found addresses, a resolver alert; [Planning_Internal-DNS.md](Planning_Internal-DNS.md) D1b). Suite: 798 passed, 4 skipped. **Not seen live or in a browser** (Users' Email dialog, Mail's domain field). Left: U3 (questions 246-247), M2 (248), question 245 (nothing sends the address to Authentik), the installer passing `--mail-host`.
+
 ## 2. How much of it has been seen
 
 | Thing | Checked how |

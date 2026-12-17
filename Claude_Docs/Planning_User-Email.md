@@ -1,6 +1,6 @@
 # Plan: users' internal email addresses and selective forwarding
 
-> **Stage: Planning.** Asked 2026-12-16 after adm.jesse needed an address (`adm.jesse@jlm.abq`) to finish a Forgejo account. Nothing is built. Questions 245-248.
+> **Stage: Planning, partly built.** Asked 2026-12-16 after adm.jesse needed an address (`adm.jesse@jlm.abq`) to finish a Forgejo account. **Built 2026-12-16: U1, U2 and U4** (details in §6). U3 and M2 are not. Questions 245-248.
 
 ## 1. Decisions so far
 
@@ -16,7 +16,11 @@
 - The relay (`stack_mail.py`) passes recipients matching a list of addresses or domains to the real server; the rest stay in the inbox.
 - It cannot rewrite a recipient. Rewriting (`adm.jesse@jlm.abq` to an outside address) means a small forwarder: read the caught message through Mailpit's API, send a copy to the outside address through Settings -> Email, mark it forwarded. Questions 246-247.
 
-## 3. Open
+## 3. Answered 2026-12-16
+
+Q245 yes (the address goes to Authentik too), Q246 poll Mailpit every minute, Q247 admins only set a forward-to address, Q248 Stalwart first and beside Mailpit. Still to build: U3 (forward-to address and the polling forwarder), the Authentik address sync, M2 (its own plan).
+
+## 3a. Was open
 
 | Q | Question |
 |---|---|
@@ -42,3 +46,10 @@ What it must do for LABaPe: a mailbox for each stack user (created from the user
 ## 5. Batches
 
 U4: Authentik sends mail through Mailpit. M2: the mailbox server (a plan of its own once the candidate is chosen). U1: the default domain and the editable address (migration none; `users.email` exists). U2: the pass-through switch feeding the relay list. U3: the forward-to address and the forwarder. Each ends with a user-docs backlog line.
+
+## 6. As built (2026-12-16)
+
+- **U1:** `stack_mail.internal_domain` (Admin -> Mail, "Internal email domain"); `users.email_locked` and `users.forward_mail` (migration 0048). Sign-in keeps an address an admin set; otherwise the provider's address, else the one the user already had, else `username@domain` (`stack_mail.default_address`). `PUT /api/admin/users/{id}/mail` `{email, forward_mail}` (Admin -> Users -> Email); a blank address clears the lock.
+- **U2:** a user with `forward_mail` and an address (not disabled) is added to Mailpit's relay match list (`stack_mail.forwarded_addresses`, merged in `apply`). It takes effect when Admin -> Mail's relay is on and set to forward only the listed addresses; with "every recipient" nothing more is needed.
+- **U4:** `tools/authentik-test/deploy.sh --mail-host H [--mail-port 1025] [--mail-from A]` writes `AUTHENTIK_EMAIL__*` into its `.env`. Not passed by the installer yet; Authentik's containers must be able to reach Mailpit's port (Admin -> Mail -> listen).
+- Not seen in a browser; the pages are type-checked only by the image build. Answer to question 245 (does Authentik get the address too) is still open: nothing writes the address to Authentik.

@@ -120,7 +120,7 @@ def test_ad_domains_are_forwarded_to_their_domain_controllers(db_reset, stack, m
                    "children": {"domain_controller": {"hosts": {"dc1": None, "dc2": None}}}}}
     monkeypatch.setattr(vmaccess, "_inventory", lambda db, env: inv)
     monkeypatch.setattr(remote, "domain_names", lambda db, env: ("CORP", "Corp.Lab.Test"))
-    dns._ad_cache = None
+    dns._scan_cache = None
     with session_factory()() as db:
         _vm(db)                                     # lab9 (deployed) and old (destroyed); dc2's address comes from its allocation
         db.add(IpAllocation(network_id=1, address="10.0.0.7", environment_id=db.query(Environment).filter_by(name="lab9").one().id, vm_name="dc2"))
@@ -135,7 +135,7 @@ def test_ad_domains_are_forwarded_to_their_domain_controllers(db_reset, stack, m
         dns.save(db, {**dns.config(db), "forward_ad": False})
         dns.sync(db, fresh=True)
         assert "corp.lab.test" not in (dns.folder() / "Corefile").read_text()
-    dns._ad_cache = None
+    dns._scan_cache = None
 
 
 def test_no_domain_controller_address_no_zone(db_reset, stack, monkeypatch):
@@ -146,10 +146,59 @@ def test_no_domain_controller_address_no_zone(db_reset, stack, monkeypatch):
     with session_factory()() as db:
         _vm(db)
         assert dns.ad_zones(db, fresh=True) == []
-    dns._ad_cache = None
+    dns._scan_cache = None
 
 
 def test_the_api_reports_the_forwarding(client, stack):
     _admin_session(client)
     r = client.put("/api/admin/dns/settings", json={"address": "10.0.0.2", "upstream": [], "forward_ad": False}).json()
     assert r["forward_ad"] is False and r["ad_zones"] == []
+
+
+def test_a_dhcp_vm_is_answered_at_the_address_found_for_it(db_reset, stack, monkeypatch):
+    from labape import remote
+    from labape.engine import vmaccess
+    inv = {"all": {"hosts": {"web1": {"ansible_host": "10.0.0.9"}, "web2": {}, "web3": {"ansible_host": "web3.corp.example"}}}}
+    monkeypatch.setattr(vmaccess, "_inventory", lambda db, env: inv)
+    monkeypatch.setattr(remote, "domain_names", lambda db, env: ("", ""))
+    dns._scan_cache = None
+    with session_factory()() as db:
+        _vm(db)
+        dns.save(db, {"enabled": True, "address": "10.0.0.2", "upstream": [], "manual": [], "forward_ad": False})
+        recs = {r["name"]: r for r in dns.records(db, fresh=True)}
+        name = next(n for n in recs if n.startswith("web1.lab9."))
+        assert recs[name]["address"] == "10.0.0.9" and recs[name]["source"] == "environment"
+        assert not any(n.startswith(("web2.", "web3.")) for n in recs)         # nothing found yet, or a name and not an address
+    dns._scan_cache = None
+
+
+def test_probe_reads_a_resolvers_answer():
+    import socket
+    import struct
+    import threading
+    srv = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    srv.bind(("127.0.0.1", 0))
+    port = srv.getsockname()[1]
+
+    def serve(answers):
+        data, addr = srv.recvfrom(512)
+        srv.sendto(data[:2] + struct.pack(">HHHHH", 0x8180, 1, answers, 0, 0) + data[12:], addr)
+
+    t = threading.Thread(target=serve, args=(1,))
+    t.start()
+    import labape.internaldns as m
+    real = socket.socket.sendto
+    # the probe talks to port 53: point it at the test server
+    socket.socket.sendto = lambda self, d, a: real(self, d, (a[0], port if a[1] == 53 else a[1]))
+    try:
+        assert m.probe("127.0.0.1", "lab.example.test")["ok"] is True
+        t = threading.Thread(target=serve, args=(0,))
+        t.start()
+        r = m.probe("127.0.0.1", "lab.example.test")
+        assert r["ok"] is False and "0 answers" in r["error"]
+        t.join()
+        assert m.probe("127.0.0.1", "lab.example.test", timeout=0.3)["ok"] is False      # nobody answers
+    finally:
+        socket.socket.sendto = real
+        srv.close()
+    t.join()

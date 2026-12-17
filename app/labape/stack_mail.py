@@ -23,9 +23,11 @@ from urllib.parse import urlsplit
 
 import httpx
 import yaml
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import appsettings
+from .models import User
 from .security import get_secret
 
 log = logging.getLogger(__name__)
@@ -52,8 +54,22 @@ def relay_regex(allow: list[str]) -> str:
     return "(?i)(" + "|".join(parts) + ")" if parts else ""
 
 
-def render(cfg: appsettings.StackMailSettings, password: str) -> tuple[str, str | None]:
-    """(mailpit.env, relay.yaml or None) for these settings; the env's first line carries the revision."""
+def default_address(db: Session, username: str) -> str:
+    """username@<internal domain> for a user who signed in with no address; empty when there is no domain or the
+    name can't be the local part of one (Planning_User-Email U1)."""
+    domain = appsettings.get(db, "stack_mail").internal_domain
+    return f"{username}@{domain}" if domain and re.fullmatch(r"[A-Za-z0-9._%+-]+", username or "") else ""
+
+
+def forwarded_addresses(db: Session) -> list[str]:
+    """Addresses of the users whose mail is forwarded outside (Planning_User-Email U2)."""
+    rows = db.scalars(select(User.email).where(User.forward_mail.is_(True), User.disabled_at.is_(None)))
+    return sorted({e.strip().lower() for e in rows if e and re.fullmatch(r"[^@\s]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", e.strip())})
+
+
+def render(cfg: appsettings.StackMailSettings, password: str, extra_allow: list[str] | None = None) -> tuple[str, str | None]:
+    """(mailpit.env, relay.yaml or None) for these settings; the env's first line carries the revision.
+    `extra_allow` are the forwarded users' addresses, matched on top of the settings' own list."""
     relay = cfg.relay and bool(cfg.host)
     lines = [f"MP_MAX_MESSAGES={cfg.keep_messages}", f"MP_MAX_AGE={cfg.keep_days}d"]
     relay_yaml = None
@@ -73,8 +89,8 @@ def render(cfg: appsettings.StackMailSettings, password: str) -> tuple[str, str 
         lines.append("MP_SMTP_RELAY_CONFIG=/config/relay.yaml")
         if cfg.forward == "all":
             lines.append("MP_SMTP_RELAY_ALL=true")
-        elif cfg.allow:
-            lines.append(f"MP_SMTP_RELAY_MATCHING={relay_regex(cfg.allow)}")
+        elif cfg.allow or extra_allow:
+            lines.append(f"MP_SMTP_RELAY_MATCHING={relay_regex(list(cfg.allow) + list(extra_allow or []))}")
     body = "\n".join(lines) + "\n"
     rev = hashlib.sha256((body + (relay_yaml or "")).encode()).hexdigest()[:12]
     return f"# Written by LABaPe (stack_mail.apply); Mailpit's supervisor reads it. Do not edit.\nLABAPE_REV={rev}\n{body}", relay_yaml
@@ -101,7 +117,7 @@ def apply(db: Session) -> bool:
     if not d.is_dir():
         return False
     cfg = appsettings.get(db, "stack_mail")
-    env, relay = render(cfg, get_secret(db, PASSWORD_SECRET) or "")
+    env, relay = render(cfg, get_secret(db, PASSWORD_SECRET) or "", forwarded_addresses(db))
     changed = _write(d / "relay.yaml", relay)
     changed = _write(d / "mailpit.env", env, 0o644) or changed
     return changed

@@ -29,6 +29,8 @@ class User(Base):
     preferences: Mapped[dict | None] = mapped_column(JSON, nullable=True)   # the user's own: page size (L1)
     disabled_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)   # no sessions or tokens while set
     disabled_reason: Mapped[str] = mapped_column(String(32), default="")    # provider (the sweep, question 196) | admin
+    email_locked: Mapped[bool] = mapped_column(Boolean, default=False)      # an admin set the address: sign-in no longer overwrites it
+    forward_mail: Mapped[bool] = mapped_column(Boolean, default=False)      # Mailpit relays this address outside (Planning_User-Email U2)
 
 
 class RoleBinding(Base):

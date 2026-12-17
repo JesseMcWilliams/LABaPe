@@ -16,7 +16,7 @@ interface Status {
 interface Relay {
   relay: boolean; host: string; port: number; security: "none" | "starttls" | "ssl"; verify_tls: boolean; username: string;
   auth: "plain" | "login"; forward: "listed" | "all"; allow: string[]; override_from: string;
-  keep_messages: number; keep_days: number; has_password?: boolean;
+  keep_messages: number; keep_days: number; internal_domain: string; has_password?: boolean;
 }
 
 export default function Mail() {
@@ -178,6 +178,10 @@ export default function Mail() {
           </RadioGroup>
           <Field label="Addresses and @domains" size="small" value={allowText} multiline minRows={2} disabled={!relay.relay || relay.forward !== "listed"}
             help="Comma-separated: you@example.com, @example.org (every address at a domain)" onChange={(e) => setAllowText(e.target.value)} />
+          <Typography variant="subtitle2">Users' addresses</Typography>
+          <Field label="Internal email domain" size="small" value={relay.internal_domain} sx={{ maxWidth: 360 }}
+            help="A user who signs in with no address gets username@this-domain (for example jlm.abq). An address set on Admin -> Users is never replaced."
+            onChange={(e) => set({ internal_domain: e.target.value })} />
           <Typography variant="subtitle2">What Mailpit keeps</Typography>
           <Stack direction="row" spacing={2}>
             <Field label="Messages" size="small" type="number" value={relay.keep_messages} sx={{ width: 140 }}

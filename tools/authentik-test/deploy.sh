@@ -5,11 +5,16 @@
 # tools/authentik-test/.env (gitignored) and never printed.
 #
 # Usage: deploy.sh --labape-hostname <name> [--public-host <host-or-ip>] [--configure-labape]
+#                   [--mail-host <host> [--mail-port 1025] [--mail-from <address>]]
 #        deploy.sh --down          (stop and delete everything, including data)
 #
 #   --labape-hostname   the hostname browsers use for LABaPe (the OIDC redirect URI)
 #   --public-host       how browsers and the LABaPe containers reach this
 #                       Authentik (default: this host's first IP address)
+#   --mail-host         send Authentik's own mail (password recovery, verification, notifications)
+#                       through this SMTP server without TLS, normally the stack's Mailpit
+#                       (Planning_User-Email U4); --mail-from is the From address, for example
+#                       authentik@<the internal email domain>
 #   --configure-labape  also point container/.env and container/secrets/
 #                       oidc_client_secret at this Authentik
 set -euo pipefail
@@ -24,6 +29,9 @@ PUBLIC_HOST="$(hostname -I 2>/dev/null | awk '{print $1}')"
 CONFIGURE=false
 ADMIN_USER=""
 ADMIN_EMAIL=""
+MAIL_HOST=""
+MAIL_PORT="1025"
+MAIL_FROM=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --labape-hostname) LABAPE_HOSTNAME_ARG="${2:?}"; shift ;;
@@ -31,6 +39,9 @@ while [ $# -gt 0 ]; do
     --configure-labape) CONFIGURE=true ;;
     --admin-user) ADMIN_USER="${2:?}"; shift ;;
     --admin-email) ADMIN_EMAIL="${2:?}"; shift ;;
+    --mail-host) MAIL_HOST="${2:?}"; shift ;;
+    --mail-port) MAIL_PORT="${2:?}"; shift ;;
+    --mail-from) MAIL_FROM="${2:?}"; shift ;;
     --down) $COMPOSE down -v; rm -f .env; echo "authentik-test: removed."; exit 0 ;;
     *) sed -n '2,16p' "$0" >&2; exit 1 ;;
   esac
@@ -62,6 +73,18 @@ fi
 # Added later: keep an older .env working.
 grep -q '^LABAPE_TEST_DIRECTORY_TOKEN=' .env || echo "LABAPE_TEST_DIRECTORY_TOKEN=$(gen)" >> .env
 grep -q '^LABAPE_TEST_ROTATOR_TOKEN=' .env || echo "LABAPE_TEST_ROTATOR_TOKEN=$(gen)" >> .env
+
+# Authentik's own mail (Planning_User-Email U4): Mailpit on the internal network takes it without TLS.
+if [ -n "$MAIL_HOST" ]; then
+  sed -i '/^AUTHENTIK_EMAIL__/d' .env
+  {
+    echo "AUTHENTIK_EMAIL__HOST=$MAIL_HOST"
+    echo "AUTHENTIK_EMAIL__PORT=$MAIL_PORT"
+    echo "AUTHENTIK_EMAIL__USE_TLS=false"
+    echo "AUTHENTIK_EMAIL__USE_SSL=false"
+    echo "AUTHENTIK_EMAIL__FROM=${MAIL_FROM:-authentik@$MAIL_HOST}"
+  } >> .env
+fi
 
 # The checkout's owner (the stack's service user) runs this Authentik later too: the update agent
 # sets up sign-on between linked stacks with it (design §47.2). As root (the installer), hand over.
