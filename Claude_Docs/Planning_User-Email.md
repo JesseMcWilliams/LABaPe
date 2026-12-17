@@ -51,7 +51,7 @@ U4: Authentik sends mail through Mailpit. M2: the mailbox server (a plan of its 
 
 - **U1:** `stack_mail.internal_domain` (Admin -> Mail, "Internal email domain"); `users.email_locked` and `users.forward_mail` (migration 0048). Sign-in keeps an address an admin set; otherwise the provider's address, else the one the user already had, else `username@domain` (`stack_mail.default_address`). `PUT /api/admin/users/{id}/mail` `{email, forward_mail}` (Admin -> Users -> Email); a blank address clears the lock.
 - **U2:** a user with `forward_mail` and an address (not disabled) is added to Mailpit's relay match list (`stack_mail.forwarded_addresses`, merged in `apply`). It takes effect when Admin -> Mail's relay is on and set to forward only the listed addresses; with "every recipient" nothing more is needed.
-- **U4:** `tools/authentik-test/deploy.sh --mail-host H [--mail-port 1025] [--mail-from A]` writes `AUTHENTIK_EMAIL__*` into its `.env`. Not passed by the installer yet; Authentik's containers must be able to reach Mailpit's port (Admin -> Mail -> listen).
+- **U4:** `tools/authentik-test/deploy.sh --mail-host H [--mail-port 1025] [--mail-from A]` writes `AUTHENTIK_EMAIL__*` into its `.env`. The installer (`stack_auth`) passes `--mail-host <MailBind>` and `--mail-from authentik@<web name>` unless MailBind is a loopback address; Authentik's containers must be able to reach Mailpit's port (Admin -> Mail -> listen).
 - Not seen in a browser; the pages are type-checked only by the image build. Answer to question 245 (does Authentik get the address too) is still open: nothing writes the address to Authentik.
 
 ## 7. U3 and the Authentik address (built 2026-12-16, after questions 245-248)

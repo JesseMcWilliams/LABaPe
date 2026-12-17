@@ -2,6 +2,8 @@
 Split out of steps.py, which keeps the prerequisites, host networking, storage, toolchain and engine configuration."""
 from __future__ import annotations
 
+import re
+
 from .steps_base import *  # noqa: F401,F403 — constants, helpers and the run context
 from .steps_base import _catalog, _installed  # noqa: F401
 
@@ -222,6 +224,14 @@ def stack_auth(c: Ctx):
                c.a.need("WebHostname"), "--public-host", c.a.need("WebHostname"), "--configure-labape"]
         if admin:
             cmd += ["--admin-user", admin, "--admin-email", c.a.need("AuthentikAdminEmail")]
+        # Authentik's own mail (password recovery, notifications) goes to the stack's Mailpit, which the
+        # installer publishes on MailBind; a loopback bind can't be reached from Authentik's containers.
+        mail = str(c.a.need("MailBind") or "")
+        if mail and not mail.startswith("127."):
+            cmd += ["--mail-host", mail]
+            web = str(c.a.need("WebHostname"))
+            if not re.fullmatch(r"[0-9.]+", web):
+                cmd += ["--mail-from", f"authentik@{web}"]
         # The password goes in on standard input (never on a command line or in the answers file).
         c.r.run(cmd, env={"COMPOSE": " ".join(c.compose)}, input=(password + "\n") if password else "")
         return DONE, ("Authentik installed with LABaPe and wired in (tools/authentik-test)" if mode == "authentik"

@@ -376,3 +376,5 @@ Also 2026-10-14: Authentik high availability (several server and worker replicas
 246. **The rewrite forwarder.** Poll Mailpit's API every minute, or a Mailpit webhook when a message arrives? **Answered 2026-12-16: poll** Mailpit's API every minute (the recommendation).
 247. **Who sets a forward-to address.** Only admins, or each user on their own profile? **Answered 2026-12-16: admins only.**
 248. **A mailbox server.** Which to evaluate first (Stalwart, docker-mailserver, Mailcow/Mailu), and whether it replaces Mailpit for the stack's own mail or sits beside it. See `Planning_User-Email.md` §4. **Answered 2026-12-16: Stalwart first, beside Mailpit** (Mailpit stays the test inbox).
+253. **Mailbox passwords (M2).** Sign in to the mailbox server through Authentik (OIDC, if its licence allows it) or an app password LABaPe sets and shows once? **Answered 2026-12-17: OIDC.** See `Planning_Mail-Server.md`.
+254. **Outside delivery (M2).** A real MX for the internal domain, or only the lab's internal mail with U3's forwarding out through Settings -> Email? **Answered 2026-12-17: internal only.**

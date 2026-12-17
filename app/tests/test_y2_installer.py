@@ -702,3 +702,35 @@ def test_smart_tests_tell_an_nvme_host_with_an_old_smartctl_what_to_do(tmp_path,
     assert "updated from bookworm-backports" in msg
     monkeypatch.setattr(S, "smartctl_version", lambda ctx: (7, 4))
     assert S.smartctl_nvme_note(c) == ""
+
+
+def test_authentik_gets_the_stacks_mail_server_unless_it_is_loopback(tmp_path):
+    """Stack.Auth passes --mail-host (the published MailBind) and a From in the web name, so Authentik's own
+    mail reaches Mailpit (Planning_User-Email U4); a loopback bind or an address-only web name changes that."""
+    import subprocess
+    ran = []
+
+    class R:
+        dry_run = False
+
+        def run(self, cmd, **kw):
+            ran.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    def go(bind, web):
+        class A:
+            secret_inputs = {}
+
+            def need(self, name):
+                return {"InstallAuthentik": True, "AuthentikAdminUser": "", "MailBind": bind, "WebHostname": web, "ContainerRuntime": "docker"}[name]
+
+        ran.clear()
+        c = S.Ctx(r=R(), a=A(), repo=tmp_path, deploy_root=tmp_path / "deploy")
+        S.stack_auth(c)
+        return ran[-1]
+
+    cmd = go("10.0.0.5", "labape.example.test")
+    assert cmd[cmd.index("--mail-host") + 1] == "10.0.0.5" and cmd[cmd.index("--mail-from") + 1] == "authentik@labape.example.test"
+    cmd = go("10.0.0.5", "10.0.0.5")
+    assert "--mail-host" in cmd and "--mail-from" not in cmd
+    assert "--mail-host" not in go("127.0.0.1", "labape.example.test")
