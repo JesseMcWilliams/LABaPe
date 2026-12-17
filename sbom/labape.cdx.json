@@ -9613,6 +9613,25 @@
    ]
   },
   {
+   "bom-ref": "image:stalwartlabs/stalwart:v1.3.1",
+   "type": "container",
+   "name": "stalwartlabs/stalwart:v1.3.1",
+   "version": "v1.3.1",
+   "purl": "pkg:oci/stalwart?repository_url=stalwartlabs/stalwart&tag=v1.3.1",
+   "description": "The stack's mailbox server (optional, the mailbox profile)",
+   "scope": "required",
+   "properties": [
+    {
+     "name": "labape:group",
+     "value": "container images"
+    },
+    {
+     "name": "labape:declared-in",
+     "value": "container/compose.yaml"
+    }
+   ]
+  },
+  {
    "bom-ref": "image:code.forgejo.org/forgejo/runner:12.13.3",
    "type": "container",
    "name": "code.forgejo.org/forgejo/runner:12.13.3",
@@ -10010,6 +10029,10 @@
   },
   {
    "ref": "image:smallstep/step-ca:0.30.2",
+   "dependsOn": []
+  },
+  {
+   "ref": "image:stalwartlabs/stalwart:v1.3.1",
    "dependsOn": []
   },
   {

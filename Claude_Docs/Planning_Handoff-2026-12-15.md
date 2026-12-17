@@ -52,6 +52,17 @@ Migrations: **0046** (`kvm_hosts.alert_mail`, design §93). New agent actions: `
 
 Users' email U1, U2, U4 ([Planning_User-Email.md](Planning_User-Email.md) §6, migration **0048**) and the DNS gaps (DHCP VMs' found addresses, a resolver alert; [Planning_Internal-DNS.md](Planning_Internal-DNS.md) D1b). Suite: 798 passed, 4 skipped. **Not seen live or in a browser** (Users' Email dialog, Mail's domain field). Questions 245-248 answered the same day; **U3** (`mailforward.py`, migration **0049**) and the **Authentik address sync** (`authentik_mail.py`) are built (PR #334, merged). Left: M2 (Stalwart beside Mailpit, a plan of its own), the installer passing `--mail-host`.
 
+### 1.4 2026-12-17 (branch `2026-12-17-m2-stalwart-dns`, **not committed**)
+
+| Item | State |
+|---|---|
+| M2 mailbox server | **Built and run live on OZ** (design §95, [Planning_Mail-Server.md](Planning_Mail-Server.md) §6-§7): Stalwart v1.3.1 as compose profile `mailbox`, the agent's `mailbox` action, `app/labape/mailbox.py` (JMAP client, bootstrap, certificate, accounts, Sieve forward, catch-all, app passwords), `app/labape/api/mailbox.py`, `web/src/pages/MailboxSection.tsx` on Admin -> Mail. From nothing to IMAPS login and mail delivery ran unattended from the worker. Left: the page in a browser, a mail client, OIDC directory, a page for every user, the switch for LABaPe's own mail, Caddy page, installer answer, backup of the volumes. Questions **255-257** (domain TLD, Authentik change-user permission, outside delivery) wait for you; next number 258 |
+| U3 (copy to an outside address) | **Seen live** on OZ in Mailpit mode: a message to a user with a forward-to address was copied once and tagged `forwarded` within two minutes. With the mailbox server on, the Sieve script does it instead |
+| Authentik address sync | **Doesn't work live:** the elevated account `authentik-rotator` lists only `akadmin`. The sync now says so (question 256) |
+| Internal DNS gaps | Both already built and tested; **seen live:** DHCP VMs' found addresses answer (`l2lin1.lab2...`, `l2win1.lab2...`). The resolver alert is code-tested only. DNS was switched on for the check and off again |
+| Lab clean-up | `docker image prune` and `builder prune` on kvm1 and pi1 (the unused-image alerts were mostly cleared by the last session; ~4 GB each is left in unused tagged images). OZ's internal domain was set to `jlm.lan` for the test and put back to empty; users 2 and 3's addresses were cleared (they refill at next sign-in); the mailbox server is switched off on OZ with its volumes kept; `labape-admin` has a live-test app password in it (harmless, the server is off) |
+| Tooling | `tools/helpers/live/api_call.py`; `deploy-web.sh` doesn't reinstall the agent (run `deploy/update-agent/install.sh --repo ~/LABaPe-web` on OZ after changing it) |
+
 ## 2. How much of it has been seen
 
 | Thing | Checked how |

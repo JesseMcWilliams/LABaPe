@@ -23,7 +23,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import appsettings, stack_mail
+from . import appsettings, mailbox, stack_mail
 from .models import User
 from .security import audit, get_secret
 
@@ -75,8 +75,8 @@ def _send(cfg: appsettings.SmtpSettings, password: str, raw: bytes, to: str, tim
 def run(db: Session) -> int:
     """Forward what is waiting; returns how many messages were copied."""
     want = targets(db)
-    if not want or not stack_mail.available():
-        return 0
+    if not want or not stack_mail.available() or mailbox.handles_forward(db):
+        return 0       # the mailbox server forwards with Sieve (Planning_Mail-Server M2d)
     cfg = appsettings.get(db, "smtp")
     if not (cfg.enabled and cfg.host and "@" in cfg.from_address):
         return 0

@@ -408,6 +408,34 @@ if [ "$ACTION" = dns ]; then
   exit 0
 fi
 
+if [ "$ACTION" = mailbox ]; then
+  # Admin -> Mail -> Mailboxes (design §95): start or stop the mailbox server (compose profile mailbox). The ports are
+  # published on LABAPE_MAILBOX_BIND in .env (the request's `address`; kept when none is given). LABaPe bootstraps the server
+  # itself over JMAP once it answers; the one-off recovery password it needs is the file update/mailbox/recovery.env.
+  case "$TARGET" in
+    enable|restart)
+      addr="$(field "$U/processing.json" address)"
+      if [[ "$addr" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+        if grep -q '^LABAPE_MAILBOX_BIND=' "$C/.env"; then sed -i "s|^LABAPE_MAILBOX_BIND=.*|LABAPE_MAILBOX_BIND=$addr|" "$C/.env"; else echo "LABAPE_MAILBOX_BIND=$addr" >> "$C/.env"; fi
+      fi
+      status running applying "Mailboxes: starting the mailbox server"
+      if out="$(cd "$C" && "${COMPOSE[@]}" --profile mailbox up -d --force-recreate labape-mailbox 2>&1)"; then
+        echo "{\"running\": true, \"at\": \"$(date -u +%FT%TZ)\"}" > "$U/mailbox.json"
+        status succeeded done "Mailboxes: the mailbox server is running"
+      else
+        status failed applying "Mailboxes: the mailbox server didn't start: $(printf '%s' "$out" | tail -n 1)"
+      fi ;;
+    disable)
+      status running applying "Mailboxes: stopping the mailbox server"
+      (cd "$C" && "${COMPOSE[@]}" --profile mailbox rm -sf labape-mailbox >/dev/null 2>&1) || true
+      echo "{\"running\": false, \"at\": \"$(date -u +%FT%TZ)\"}" > "$U/mailbox.json"
+      status succeeded done "Mailboxes: the mailbox server is stopped (its mail is kept)" ;;
+    *) status failed checking "unknown Mailboxes operation $TARGET" ;;
+  esac
+  finish
+  exit 0
+fi
+
 if [ "$ACTION" = webproxy ]; then
   # Admin -> Web proxy (design §88): container/caddy/proxy_sites.py apply (the request's `entries`) or refresh. A new set
   # is checked with `caddy validate` before Caddy reloads; on failure the previous set is put back.

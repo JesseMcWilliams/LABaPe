@@ -60,6 +60,8 @@ x-labape: &labape
     LABAPE_MAIL_PORT: "1025"
     LABAPE_MAILPIT_URL: http://labape-mailpit:8025/mail
     LABAPE_MAILPIT_CONFIG: /var/lib/labape-mailpit
+    # The mailbox server (design §95), off until Admin -> Mail sets it up (compose profile `mailbox`).
+    LABAPE_MAILBOX_URL: http://labape-mailbox:8080
     # Run as the host's service user, not root (container/entrypoint.sh): setup.sh and the installer write these;
     # blank keeps root. LABAPE_EXTRA_GIDS: the host's kvm and libvirt gids, for the worker's /dev/kvm and libvirt socket.
     LABAPE_UID: ${LABAPE_UID:-}
@@ -118,6 +120,26 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+
+  # The mailbox server (design §95, Planning_Mail-Server): Stalwart, one real mailbox per user in the internal domain,
+  # read over IMAPS and sent through submission. Off until Admin -> Mail sets it up: the `mailbox` profile. LABaPe manages it
+  # over JMAP on 8080 (inside the stack only). Published on LABAPE_MAILBOX_BIND (the update agent sets it; default
+  # this host only). The first start reads a one-off recovery password LABaPe writes to update/mailbox/recovery.env.
+  labape-mailbox:
+    image: docker.io/stalwartlabs/stalwart:v1.3.1
+    profiles: [mailbox]
+    restart: unless-stopped
+    logging: *logging
+    env_file:
+      - path: ./update/mailbox/recovery.env
+        required: false
+    ports:
+      - "${LABAPE_MAILBOX_BIND:-127.0.0.1}:25:25"
+      - "${LABAPE_MAILBOX_BIND:-127.0.0.1}:465:465"
+      - "${LABAPE_MAILBOX_BIND:-127.0.0.1}:993:993"
+    volumes:
+      - labape-mailbox-data:/var/lib/stalwart
+      - labape-mailbox-etc:/etc/stalwart
 
   # The platform CA (design §22.5): step-ca, initialized on first start by ca/init.sh.
   labape-ca:
@@ -488,6 +510,8 @@ volumes:
   labape-data:
   labape-mailpit-data:
   labape-mailpit-config:
+  labape-mailbox-data:
+  labape-mailbox-etc:
   labape-ca:
   caddy-data:
   caddy-config:

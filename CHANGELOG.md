@@ -7,6 +7,8 @@ Versions follow `vMAJOR.MINOR.PATCH`; the image is stamped with
 
 ## [Unreleased]
 
+- **A mailbox server (Stalwart) beside Mailpit** (Admin -> Mail -> Mailboxes, design §95): a real mailbox for each user whose address is in the internal email domain, read over IMAPS (993) and sent through submission (465) with an app password LABaPe makes and shows once. LABaPe sets the server up itself (compose profile `mailbox`, the update agent's new `mailbox` action), gives it a platform-CA certificate, keeps one account per user, a catch-all to `postmaster`, and applies a user's forward-to address inside the server. Internal mail only; the domain must end in a known top-level domain or `.local`, `.lan`, `.internal`, `.test`, `.example`, `.corp`. `tools/helpers/live/api_call.py` calls any admin API path from the lab.
+- When the Authentik address sync can't see a user (the elevated account may only manage `akadmin`), the message now says so.
 - **The temperature chart moved to each KVM host's own Dashboard page** (Admin -> KVM hosts -> host -> Dashboard, 24 hours, 3 days or 7 days) from the main dashboard, where v0.8.6 put it. `GET /api/dashboard/temperatures` takes an optional `host`.
 ## [0.8.6] - 2026-12-16
 

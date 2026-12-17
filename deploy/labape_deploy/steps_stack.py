@@ -94,7 +94,7 @@ OPTIONAL_SERVICES = {
 }
 # Services whose output container/compose.yaml sends to the stack syslog collector (design §53.2): all but the collector.
 LOGGED_SERVICES = ("postgres", "labape-mailpit", "labape-ca", "labape-api", "labape-worker", "labape-guacd", "caddy",
-                   "labape-openbao", "labape-forgejo-init", "labape-forgejo", "labape-forgejo-runner", "labape-dns", "labape-conjur-db", "labape-conjur", "labape-conjur-tls")
+                   "labape-openbao", "labape-forgejo-init", "labape-forgejo", "labape-forgejo-runner", "labape-dns", "labape-mailbox", "labape-conjur-db", "labape-conjur", "labape-conjur-tls")
 OVERRIDE_HEADER = "# Written by deploy/install-labape.py (Stack.Services). Don't edit: re-run the installer.\n"
 
 
