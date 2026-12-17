@@ -15,6 +15,7 @@ import { Facts } from "./PageParts";
 import Sparkline from "./Sparkline";
 import { ConnectButton } from "./Connect";
 import SelfTestPanel from "./SelfTestPanel";
+import TemperatureChart from "./TemperatureChart";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
@@ -337,6 +338,7 @@ export function DashboardSection({ view }: { view: AdminView }) {
           </Stack>
         </Paper>
       )}
+      <TemperatureChart hostId={view.host.id} />
     </Stack>
   );
 }

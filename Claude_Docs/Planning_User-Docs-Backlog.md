@@ -3,7 +3,7 @@
 User-visible changes not yet covered in `User_Docs/`. One line each; remove a line once a user doc covers it.
 - Hyper-V removal: the WSL install guides (`Install-OpenTofu-WSL.md`, `Install-Ansible-WSL.md`) are still a Hyper-V walkthrough under a banner saying so; retire or rewrite them for a libvirt control machine.
 - Set up Forgejo from Admin -> Forgejo on a stack without it (Admin guide §24), and the per-stack syslog forwarding files on a host two stacks manage (§17 or host log forwarding).
-- Dashboard temperature chart (Web-Interface-Guide, the dashboard).
+- Temperature chart on a KVM host's Dashboard page (Admin -> KVM hosts -> host -> Dashboard; it was on the main dashboard in v0.8.6) (Web-Interface-Admin, KVM hosts).
 - Admin -> What's new, the dashboard banner, the notification rule switch, and what the update's catch-up does (design §94): Admin guide §9 (Updating).
 - NVMe drives and smartctl older than 7.4: the new warning on the Self-tests page and the `SmartctlBackports` installer answer (Admin guide, Self-tests).
 - Admin -> Users -> Email (set a user's address, forward their mail outside) and Admin -> Mail -> Internal email domain (Admin guide, Users and Mail); `deploy.sh --mail-host` for Authentik's mail (Install guide, Authentik).
