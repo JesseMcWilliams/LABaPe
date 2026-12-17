@@ -115,7 +115,7 @@ export default function Users() {
             <TextField size="small" label="Copy their mail to" value={copyTo} onChange={(e) => setCopyTo(e.target.value)}
               helperText="An address outside the lab. Mail that reaches their internal address after you save is copied there within a minute (through Settings -> Email); blank stops it." />
             <Typography variant="caption" color="text.secondary">
-              Setting the address also updates it in Authentik (needs the elevated account authentik-rotator). Forwarding sends mail for this address through the mail relay on Admin -> Mail (turn the relay on there); without it
+              Setting the address also updates it in Authentik (needs the elevated account authentik-rotator). Forwarding sends mail for this address through the mail relay on Admin -&gt; Mail (turn the relay on there); without it
               the mail stays in the stack's Mailpit.
             </Typography>
           </Stack>
