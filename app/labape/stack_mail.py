@@ -63,7 +63,8 @@ def default_address(db: Session, username: str) -> str:
 
 def forwarded_addresses(db: Session) -> list[str]:
     """Addresses of the users whose mail is forwarded outside (Planning_User-Email U2)."""
-    rows = db.scalars(select(User.email).where(User.forward_mail.is_(True), User.disabled_at.is_(None)))
+    rows = list(db.scalars(select(User.email).where(User.forward_mail.is_(True), User.disabled_at.is_(None))))
+    rows += db.scalars(select(User.forward_to).where(User.forward_to != "", User.disabled_at.is_(None)))   # U3's copies go out through Mailpit too
     return sorted({e.strip().lower() for e in rows if e and re.fullmatch(r"[^@\s]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", e.strip())})
 
 

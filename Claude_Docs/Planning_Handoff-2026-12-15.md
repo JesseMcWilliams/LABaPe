@@ -50,7 +50,7 @@ Migrations: **0046** (`kvm_hosts.alert_mail`, design §93). New agent actions: `
 
 ### 1.3 Later still on 2026-12-16 (branch `2026-12-16-user-email-dns-gaps`, not merged)
 
-Users' email U1, U2, U4 ([Planning_User-Email.md](Planning_User-Email.md) §6, migration **0048**) and the DNS gaps (DHCP VMs' found addresses, a resolver alert; [Planning_Internal-DNS.md](Planning_Internal-DNS.md) D1b). Suite: 798 passed, 4 skipped. **Not seen live or in a browser** (Users' Email dialog, Mail's domain field). Left: U3 (questions 246-247), M2 (248), question 245 (nothing sends the address to Authentik), the installer passing `--mail-host`.
+Users' email U1, U2, U4 ([Planning_User-Email.md](Planning_User-Email.md) §6, migration **0048**) and the DNS gaps (DHCP VMs' found addresses, a resolver alert; [Planning_Internal-DNS.md](Planning_Internal-DNS.md) D1b). Suite: 798 passed, 4 skipped. **Not seen live or in a browser** (Users' Email dialog, Mail's domain field). Questions 245-248 answered the same day; **U3** (`mailforward.py`, migration **0049**) and the **Authentik address sync** (`authentik_mail.py`) are built on branch `2026-12-16-user-forward-authentik` (on top of #333). Left: M2 (Stalwart beside Mailpit, a plan of its own), the installer passing `--mail-host`.
 
 ## 2. How much of it has been seen
 

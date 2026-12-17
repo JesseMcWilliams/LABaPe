@@ -9,7 +9,7 @@ import { api, fmtTime } from "../api";
 import { ActionButton } from "../components/Confirm";
 
 interface UserRow {
-  id: number; username: string; display_name: string; email: string; email_locked: boolean; forward_mail: boolean; provider: string; groups: string[]; roles: string[];
+  id: number; username: string; display_name: string; email: string; email_locked: boolean; forward_mail: boolean; forward_to: string; provider: string; groups: string[]; roles: string[];
   last_login: string | null; disabled: boolean; disabled_at: string | null; disabled_reason: string;
   active_tokens: number; open_sessions: number;
 }
@@ -32,9 +32,15 @@ export default function Users() {
   const [editing, setEditing] = useState<UserRow | null>(null);
   const [addr, setAddr] = useState("");
   const [fwd, setFwd] = useState(false);
-  const edit = (u: UserRow) => { setEditing(u); setAddr(u.email_locked ? u.email : ""); setFwd(u.forward_mail); };
-  const saveMail = () => editing && api.put(`/api/admin/users/${editing.id}/mail`, { email: addr.trim(), forward_mail: fwd })
-    .then(() => { setEditing(null); load(); }, (e) => setError(e.message));
+  const [copyTo, setCopyTo] = useState("");
+  const [notice, setNotice] = useState("");
+  const edit = (u: UserRow) => { setEditing(u); setAddr(u.email_locked ? u.email : ""); setFwd(u.forward_mail); setCopyTo(u.forward_to); };
+  const saveMail = () => editing && api.put<{ authentik: string }>(`/api/admin/users/${editing.id}/mail`,
+    { email: addr.trim(), forward_mail: fwd, forward_to: copyTo.trim() })
+    .then((r) => {
+      setEditing(null); load();
+      setNotice(r.authentik === "updated" ? "" : `Saved. Authentik's copy of the address was not updated: ${r.authentik}`);
+    }, (e) => setError(e.message));
 
   const act = (u: UserRow, what: "disable" | "enable") =>
     api.post(`/api/admin/users/${u.id}/${what}`, {}).then(load, (e) => setError(e.message));
@@ -49,6 +55,7 @@ export default function Users() {
         within a quarter of an hour.
       </Typography>
       {error && <Alert severity="error" onClose={() => setError("")}>{error}</Alert>}
+      {notice && <Alert severity="info" onClose={() => setNotice("")}>{notice}</Alert>}
       <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
         <TextField size="small" label="Search" value={q} onChange={(e) => { setOffset(0); setQ(e.target.value); }}
           helperText="Name, display name or email" />
@@ -70,6 +77,7 @@ export default function Users() {
                 <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
                   {[u.display_name !== u.username ? u.display_name : "", u.email].filter(Boolean).join(" · ")}
                   {u.forward_mail && " (forwarded outside)"}
+                  {u.forward_to && ` (copied to ${u.forward_to})`}
                 </Typography>
               </TableCell>
               <TableCell>{u.roles.join(", ") || "none"}</TableCell>
@@ -104,8 +112,10 @@ export default function Users() {
               helperText="Kept when they sign in. Blank: go back to the sign-in provider's address, or the internal domain's (Admin -> Mail)." />
             <FormControlLabel label="Forward this user's mail outside"
               control={<Switch checked={fwd} onChange={(e) => setFwd(e.target.checked)} />} />
+            <TextField size="small" label="Copy their mail to" value={copyTo} onChange={(e) => setCopyTo(e.target.value)}
+              helperText="An address outside the lab. Mail that reaches their internal address after you save is copied there within a minute (through Settings -> Email); blank stops it." />
             <Typography variant="caption" color="text.secondary">
-              Forwarding sends mail for this address through the mail relay on Admin -> Mail (turn the relay on there); without it
+              Setting the address also updates it in Authentik (needs the elevated account authentik-rotator). Forwarding sends mail for this address through the mail relay on Admin -> Mail (turn the relay on there); without it
               the mail stays in the stack's Mailpit.
             </Typography>
           </Stack>

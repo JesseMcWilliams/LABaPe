@@ -242,3 +242,91 @@ def test_admin_sets_an_address_that_sign_in_keeps(client):
     with session_factory()() as db:
         u = db.get(User, uid)
         assert not u.email_locked and u.email == "adm.jesse@jlm.abq" and stack_mail.forwarded_addresses(db) == []
+
+
+# --- U3: copies to an outside address, and Authentik's address ---
+
+def _mailpit_fake(monkeypatch, messages, raws):
+    import httpx
+    sent, tagged = [], []
+
+    def get(url, **kw):
+        req = httpx.Request("GET", url)
+        if url.endswith("/api/v1/messages"):
+            return httpx.Response(200, json={"messages": messages}, request=req)
+        mid = url.split("/message/")[1].split("/")[0]
+        return httpx.Response(200, content=raws[mid], request=req)
+
+    monkeypatch.setattr(httpx, "get", get)
+    monkeypatch.setattr(httpx, "put", lambda url, json=None, **kw: tagged.append(json) or httpx.Response(200, request=httpx.Request("PUT", url)))
+    from labape import mailforward
+    monkeypatch.setattr(mailforward, "_send", lambda cfg, pw, raw, to, timeout=20: sent.append((to, raw)))
+    return sent, tagged
+
+
+def test_mail_for_a_forwarded_user_is_copied_once_and_only_new_mail(client, mailpit, monkeypatch):
+    import datetime as dt
+    from labape import mailforward
+    from labape.models import User
+    _admin_session(client)
+    with session_factory()() as db:
+        appsettings.put(db, "smtp", appsettings.SmtpSettings(enabled=True, host="labape-mailpit", port=1025, security="none",
+                                                              from_address="labape@lab.example.test"))
+        u = User(provider="oidc", subject="s2", username="ann", email="ann@jlm.abq", groups=[])
+        db.add(u)
+        db.commit()
+        uid = u.id
+    assert client.put(f"/api/admin/users/{uid}/mail", json={"forward_to": "ann@home.example"}).status_code == 200
+    assert client.put(f"/api/admin/users/{uid}/mail", json={"forward_to": "bad"}).status_code == 422
+    now = dt.datetime.now(dt.timezone.utc)
+    old = (now - dt.timedelta(days=1)).isoformat()
+    msgs = [{"ID": "new", "To": [{"Address": "Ann@jlm.abq"}], "Created": now.isoformat(), "Tags": [], "Subject": "hi"},
+            {"ID": "old", "To": [{"Address": "ann@jlm.abq"}], "Created": old, "Tags": []},
+            {"ID": "done", "To": [{"Address": "ann@jlm.abq"}], "Created": now.isoformat(), "Tags": ["forwarded"]},
+            {"ID": "other", "To": [{"Address": "bob@jlm.abq"}], "Created": now.isoformat(), "Tags": []}]
+    sent, tagged = _mailpit_fake(monkeypatch, msgs, {"new": b"Subject: hi\r\n\r\nbody\r\n"})
+    with session_factory()() as db:
+        assert "ann@home.example" in stack_mail.forwarded_addresses(db)         # Mailpit relays the copy
+        assert mailforward.run(db) == 1
+    assert [s[0] for s in sent] == ["ann@home.example"] and tagged == [{"IDs": ["new"], "Tags": ["forwarded"]}]
+    assert client.put(f"/api/admin/users/{uid}/mail", json={"forward_to": ""}).status_code == 200
+    with session_factory()() as db:
+        assert mailforward.run(db) == 0
+
+
+def test_a_failed_copy_is_tried_again(client, mailpit, monkeypatch):
+    import datetime as dt
+    from labape import mailforward
+    from labape.models import User
+    with session_factory()() as db:
+        appsettings.put(db, "smtp", appsettings.SmtpSettings(enabled=True, host="h", port=25, security="none", from_address="a@b.example"))
+        db.add(User(provider="oidc", subject="s3", username="cy", email="cy@jlm.abq", forward_to="cy@x.example", groups=[],
+                    forward_since=dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=1)))
+        db.commit()
+    now = dt.datetime.now(dt.timezone.utc).isoformat()
+    sent, tagged = _mailpit_fake(monkeypatch, [{"ID": "m", "To": [{"Address": "cy@jlm.abq"}], "Created": now, "Tags": []}], {"m": b"x"})
+    import smtplib
+    monkeypatch.setattr(mailforward, "_send", lambda *a, **k: (_ for _ in ()).throw(smtplib.SMTPException("down")))
+    with session_factory()() as db:
+        assert mailforward.run(db) == 0
+    assert tagged == []                                  # not tagged: the next minute tries again
+
+
+def test_authentik_gets_the_address(client, monkeypatch):
+    import httpx
+    from labape import authentik_mail
+    from labape.models import User
+    from labape.security import put_secret
+    calls = []
+    with session_factory()() as db:
+        u = User(provider="oidc", subject="s4", username="dee", email="dee@jlm.abq", groups=[])
+        db.add(u)
+        db.commit()
+        assert "Authentik" in authentik_mail.sync(db, u) or "Directory" in authentik_mail.sync(db, u)     # not set up: says why
+        appsettings.put(db, "directory", appsettings.DirectorySettings(enabled=True, api_url="https://ak.example.test"))
+        put_secret(db, authentik_mail.ELEVATED_SECRET, "tok")
+        monkeypatch.setattr(httpx, "get", lambda url, **kw: httpx.Response(200, json={"results": [{"username": "dee", "pk": 7, "email": ""}]},
+                                                                           request=httpx.Request("GET", url)))
+        monkeypatch.setattr(httpx, "patch", lambda url, json=None, **kw: calls.append((url, json)) or httpx.Response(200, request=httpx.Request("PATCH", url)))
+        assert authentik_mail.sync(db, u) == ""
+    assert calls == [("https://ak.example.test/api/v3/core/users/7/", {"email": "dee@jlm.abq"})]
