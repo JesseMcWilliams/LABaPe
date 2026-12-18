@@ -37,6 +37,8 @@ KEY = "mailbox"
 STATUS_KEY = "mailbox_status"
 ADMIN_SECRET = "mailbox/admin"
 SERVICE = "labape-mailbox"
+OWN_SECRET = "mailbox/own-mail"     # the app password LABaPe sends its own mail with (question 257)
+OWN_NAME = "labape"
 SCRIPT = "labape-forward"          # a user's script is named for its content: labape-forward-<hash>
 EVERY_SECONDS = 120
 USING = ["urn:ietf:params:jmap:core", "urn:stalwart:jmap", "urn:ietf:params:jmap:sieve"]
@@ -69,7 +71,7 @@ def config(db: Session) -> dict:
     c = dict(row.value or {}) if row else {}
     return {"enabled": bool(c.get("enabled", False)), "hostname": c.get("hostname", ""), "bootstrapped": bool(c.get("bootstrapped", False)),
             "restarted": bool(c.get("restarted", False)),
-            "catch_all": bool(c.get("catch_all", True)), "bind": c.get("bind", ""), "relay": c.get("relay", "")}
+            "catch_all": bool(c.get("catch_all", True)), "bind": c.get("bind", ""), "relay": c.get("relay", ""), "own_mail": bool(c.get("own_mail", False))}
 
 
 def save(db: Session, c: dict) -> None:
@@ -254,6 +256,7 @@ def bootstrap(db: Session) -> bool:
     if not got.get("secret"):
         raise MailboxError("the mail server didn't return its administrator's secret (already set up by hand?)")
     put_secret(db, ADMIN_SECRET, got["secret"])
+    put_secret(db, OWN_SECRET, "")             # a fresh server knows no app passwords
     save(db, {**c, "bootstrapped": True, "restarted": False, "relay": ""})
     try:
         recovery_file().unlink()
@@ -301,8 +304,9 @@ def set_forward(j: Jmap, account: str, to: str) -> bool:
         args["create"] = {"s": {"name": want, "blobId": blob}}
         args["onSuccessActivateScript"] = "#s"
     else:
-        args["onSuccessDeactivateScript"] = True
-        args["destroy"] = [x["id"] for x in mine]
+        _sieve_set(j, account, {"onSuccessDeactivateScript": True})       # an active script can't be destroyed
+        _sieve_set(j, account, {"destroy": [x["id"] for x in mine]})
+        return True
     _sieve_set(j, account, args)
     if want and any(x["name"] != want for x in mine):         # the old script is destroyed once the new one is active
         _sieve_set(j, account, {"destroy": [x["id"] for x in mine if x["name"] != want]})
@@ -325,11 +329,13 @@ def sync_accounts(db: Session, j: Jmap, c: dict) -> dict:
     want = wanted(db)
     if c["catch_all"]:
         want.setdefault("postmaster", None)       # type: ignore[arg-type]
+    if c["own_mail"]:
+        want.setdefault(OWN_NAME, None)           # type: ignore[arg-type]
     created = 0
     for name, u in want.items():
         if name in existing:
             continue
-        desc = (u.display_name or u.username) if u else "Catch-all (LABaPe)"
+        desc = (u.display_name or u.username) if u else ("LABaPe's own mail" if name == OWN_NAME else "Catch-all (LABaPe)")
         j.set("x:Account", create={"n": {"@type": "User", "name": name, "domainId": dom_id, "description": desc,
                                          "credentials": {"0": {"@type": "Password", "secret": secrets.token_urlsafe(32)}}}})
         created += 1
@@ -347,11 +353,32 @@ def sync_accounts(db: Session, j: Jmap, c: dict) -> dict:
             ids = [p["id"] for p in j.mine("x:AppPassword", acct["id"], ["description"])]
             if ids:
                 j.set("x:AppPassword", account=acct["id"], destroy=ids)
+    if c["own_mail"] and not get_secret(db, OWN_SECRET) and OWN_NAME in existing:
+        made = (j.set("x:AppPassword", account=existing[OWN_NAME]["id"], create={"p": {"description": "LABaPe's own mail"}})
+                .get("created") or {}).get("p") or {}
+        if made.get("secret"):
+            put_secret(db, OWN_SECRET, made["secret"])
     dom_row = j.get("x:Domain", ids=[dom_id], properties=["catchAllAddress"])[0]
     target = f"postmaster@{dom}" if c["catch_all"] else None
     if (dom_row.get("catchAllAddress") or None) != target:
         j.set("x:Domain", update={dom_id: {"catchAllAddress": target}})
     return {"accounts": len(existing), "created": created, "forwards": forwards}
+
+
+def smtp_for(db: Session):
+    """The outgoing mail server for LABaPe's own mail (alerts, job and lease emails): this stack's mailbox server when
+    the switch is on and it holds LABaPe's app password, else Settings -> Email. The From address becomes the account's own
+    (labape@<internal domain>): the server refuses any other sender. Returns (settings, password). The server
+    relays outside addresses through Settings -> Email itself (`ensure_relay`)."""
+    cfg = appsettings.get(db, "smtp")
+    password = get_secret(db, appsettings.SMTP_PASSWORD_SECRET) or ""
+    c = config(db)
+    own = get_secret(db, OWN_SECRET) if c["own_mail"] and c["enabled"] and c["bootstrapped"] else ""
+    d = domain(db)
+    if not (own and d):
+        return cfg, password
+    return cfg.model_copy(update={"enabled": True, "host": SERVICE, "port": 465, "security": "ssl", "username": f"{OWN_NAME}@{d}",
+                                  "from_address": f"{OWN_NAME}@{d}"}), own       # the server accepts only the account's own sender
 
 
 def handles_forward(db: Session) -> bool:
@@ -469,7 +496,8 @@ def status(db: Session) -> dict:
     c = config(db)
     s = health(db) or {}
     return {"available": available(), "enabled": c["enabled"], "hostname": c["hostname"] or default_hostname(db), "domain": domain(db),
-            "bootstrapped": c["bootstrapped"], "catch_all": c["catch_all"], "bind": c["bind"],
+            "bootstrapped": c["bootstrapped"], "catch_all": c["catch_all"], "bind": c["bind"], "own_mail": c["own_mail"],
+            "own_mail_ready": bool(get_secret(db, OWN_SECRET)),
             "ok": bool(s.get("ok")), "error": s.get("error", ""), "note": s.get("note", ""), "at": s.get("at", ""),
             "accounts": s.get("accounts", 0), "agent_installed": update.agent_installed()}
 

@@ -93,14 +93,14 @@ def owner_emails(db: Session, e: Environment) -> list[str]:
 def _email(db: Session, e: Environment, subject: str, body: str, send=None) -> None:
     from . import notify
     from .config import get_settings
-    from .security import get_secret
-    smtp = appsettings.get(db, "smtp")
+    from . import mailbox
+    smtp, smtp_password = mailbox.smtp_for(db)
     to = owner_emails(db, e)
     if not (to and smtp.enabled and smtp.host and smtp.from_address):
         return
     app = appsettings.get(db, "branding").app_name
     url = f"{get_settings().public_url.rstrip('/')}/environments/{e.id}"
-    (send or notify.email_in_background)(smtp, get_secret(db, appsettings.SMTP_PASSWORD_SECRET) or "", to,
+    (send or notify.email_in_background)(smtp, smtp_password, to,
                                          f"{app}: {subject}", f"{body}\n\n{url}\n")
 
 

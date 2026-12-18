@@ -9,5 +9,6 @@ User-visible changes not yet covered in `User_Docs/`. One line each; remove a li
 - Admin -> Users -> Email (set a user's address, forward their mail outside) and Admin -> Mail -> Internal email domain (Admin guide, Users and Mail); `deploy.sh --mail-host` for Authentik's mail (Install guide, Authentik).
 - Admin -> DNS: DHCP VMs get names at their found address, and the alert when the resolver stops answering (Admin guide §26).
 - Admin -> Users -> Email: *Copy their mail to* (admins only), and that the address is set in Authentik too (LABaPe makes its own narrow account, authentik-mailer, on first use; it needs akadmin's stored password) (Admin guide, Users).
+- Admin -> Mail -> Mailboxes: *Send LABaPe's own mail through this server* (what it changes, that Settings -> Email stays the outside relay) (Admin guide, Mail).
 - Admin -> Mail -> Mailboxes: outside addresses go out through Settings -> Email (Admin guide, Mail).
 - Admin -> Mail -> Mailboxes (Stalwart): set up, app passwords, catch-all, domain rules (Admin guide, Mail; Web interface guide: reading mail with a client). Design §95.

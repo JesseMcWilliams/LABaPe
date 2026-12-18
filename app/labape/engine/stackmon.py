@@ -385,8 +385,6 @@ def announce(db: Session, started: list, cleared: list) -> str | None:
     """Syslog (through the audit trail's sender) and one email for the batch (question 143).
     Returns "" when the email went, its error when it failed, None when none was due."""
     from .. import notify
-    from ..appsettings import SMTP_PASSWORD_SECRET
-    from ..security import get_secret
     cfg = appsettings.get(db, "monitoring")
     if cfg.syslog:
         sc = appsettings.get(db, "syslog")
@@ -396,7 +394,8 @@ def announce(db: Session, started: list, cleared: list) -> str | None:
                                             "outcome": "ok" if state == "cleared" else ("failed" if a.level == "error" else "denied"),
                                             "detail": {"level": a.level, "message": a.message, "key": a.key,
                                                        "started_at": a.started_at, "cleared_at": a.cleared_at}})
-    smtp = appsettings.get(db, "smtp")
+    from .. import mailbox
+    smtp, smtp_password = mailbox.smtp_for(db)
     # The email alert's own start can't go by email.
     started = [a for a in started if a.key != EMAIL_KEY]
     if (started or cleared) and cfg.email_to and smtp.enabled and smtp.host and smtp.from_address:
@@ -405,7 +404,7 @@ def announce(db: Session, started: list, cleared: list) -> str | None:
         subject = f"LABaPe {name}: " + (f"{len(started)} new alert(s)" if started else "") + \
             (", " if started and cleared else "") + (f"{len(cleared)} cleared" if cleared else "")
         try:
-            notify.send_email(smtp, get_secret(db, SMTP_PASSWORD_SECRET) or "", cfg.email_to, subject,
+            notify.send_email(smtp, smtp_password, cfg.email_to, subject,
                               "\n".join(lines) + f"\n\nDashboard: {get_settings().public_url}\n")
         except Exception as exc:  # noqa: BLE001 — the dashboard still has them; raises its own alert
             log.warning("alert email failed: %s", exc)
@@ -417,20 +416,18 @@ def announce(db: Session, started: list, cleared: list) -> str | None:
 def recheck_email(db: Session, now: dt.datetime) -> None:
     """While alert emails fail, try the server (log in, no send) every few minutes, so the alert
     clears when it works again even if nothing else is due to be sent."""
-    from .. import notify
-    from ..appsettings import SMTP_PASSWORD_SECRET
-    from ..security import get_secret
+    from .. import mailbox, notify
     em = email_state(db)
     if em.get("ok") is not False:
         return
     if em.get("at") and now - _aware(dt.datetime.fromisoformat(em["at"])) < EMAIL_RECHECK:
         return
-    smtp = appsettings.get(db, "smtp")
+    smtp, smtp_password = mailbox.smtp_for(db)
     if not (smtp.enabled and smtp.host):
         _put_email_state(db, True, "", now)          # email turned off: nothing is failing
         return
     try:
-        notify.smtp_check(smtp, get_secret(db, SMTP_PASSWORD_SECRET) or "")
+        notify.smtp_check(smtp, smtp_password)
         _put_email_state(db, True, "", now)
     except Exception as exc:  # noqa: BLE001
         _put_email_state(db, False, str(exc)[:500] or exc.__class__.__name__, now)

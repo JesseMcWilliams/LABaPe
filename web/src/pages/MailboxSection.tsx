@@ -6,7 +6,7 @@ import { api } from "../api";
 import { Field } from "../forms";
 
 interface MailboxStatus {
-  available: boolean; enabled: boolean; hostname: string; domain: string; bootstrapped: boolean; catch_all: boolean; bind: string;
+  available: boolean; enabled: boolean; hostname: string; domain: string; bootstrapped: boolean; catch_all: boolean; bind: string; own_mail: boolean; own_mail_ready: boolean;
   ok: boolean; error: string; note: string; at: string; accounts: number; agent_installed: boolean;
 }
 interface AppPassword { username: string; password: string; host: string }
@@ -62,6 +62,9 @@ export default function MailboxSection({ stackAddress }: { stackAddress: string 
           <Stack direction="row" spacing={2} sx={{ alignItems: "center", flexWrap: "wrap" }}>
             <FormControlLabel label="Catch-all to postmaster" control={<Checkbox checked={s.catch_all} disabled={busy}
               onChange={(e) => run(() => api.put("/api/admin/mailbox/catch-all", { catch_all: e.target.checked }), "Saved: applied at the next pass or with Sync now.")} />} />
+            <FormControlLabel label="Send LABaPe's own mail through this server" control={<Checkbox checked={s.own_mail} disabled={busy || !s.bootstrapped}
+              onChange={(e) => run(() => api.put("/api/admin/mailbox/own-mail", { own_mail: e.target.checked }), "Saved: applied at the next pass or with Sync now.")} />} />
+            {s.own_mail && !s.own_mail_ready && <Typography variant="caption" color="text.secondary">Waiting for the next pass to make its login.</Typography>}
             <Button size="small" disabled={busy || !s.bootstrapped} onClick={() => run(() => api.post("/api/admin/mailbox/sync", {}), "Synced.")}>Sync now</Button>
             <Button size="small" disabled={busy || !ready} onClick={() => api.post<AppPassword>("/api/mailbox/app-password", { description: "mail client" })
               .then(setPw).catch((e) => setMsg({ ok: false, text: e.message }))}

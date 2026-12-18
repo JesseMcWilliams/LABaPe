@@ -108,10 +108,11 @@ def send(db: Session, ch: NotificationChannel, title: str, lines: list[str]) -> 
     """Send one message through a channel; raises on failure."""
     text = "\n".join(lines)
     if ch.kind == "email":
-        smtp = appsettings.get(db, "smtp")
+        from .. import mailbox
+        smtp, smtp_password = mailbox.smtp_for(db)
         if not (smtp.enabled and smtp.host and smtp.from_address):
             raise ValueError("Settings -> Email is off")
-        notify.send_email(smtp, get_secret(db, appsettings.SMTP_PASSWORD_SECRET) or "", list(ch.config.get("to") or []),
+        notify.send_email(smtp, smtp_password, list(ch.config.get("to") or []),
                           title, f"{text}\n\nDashboard: {get_settings().public_url}\n")
     elif ch.kind == "webhook":
         url = get_secret(db, secret_name(ch.id))
