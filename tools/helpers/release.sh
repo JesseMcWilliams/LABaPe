@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# release.sh VERSION SUMMARY_FILE [--prerelease] [--docx] [--skip-sbom] [--sbom-anyway] [--skip-handoff] [--skip-postgres] [--dry-run] [--resume]
+# release.sh VERSION SUMMARY_FILE [--prerelease] [--docx] [--skip-sbom] [--sbom-anyway] [--skip-handoff] [--skip-postgres] [--skip-deps] [--dry-run] [--resume]
 # Cut a LABaPe release (question 24; releases only at milestones, which the user decides):
 #   1. checks: on main, clean, up to date; the tag doesn't exist; [Unreleased] has entries; the newest
 #      Claude_Docs/Planning_Handoff-*.md has changed since the previous release (the handoff is part of a release:
@@ -17,6 +17,9 @@
 #      The backend tests run on PostgreSQL too (tools/helpers/test-postgres.sh: a throwaway container on the
 #      lab host, so LABAPE_LAB_SSH is needed, or LABAPE_LOCAL_DOCKER=1); a failure stops the release
 #      (--skip-postgres skips the run and says so). A dry run skips it: it takes minutes;
+#      The packages: dep_check.py asks PyPI, npm and OSV whether every locked Python and npm package is the latest
+#      (direct ones; indirect ones are listed) and has no known vulnerability; either stops the release. A deliberate hold
+#      goes in tools/helpers/dep_check.allow.json with a reason; --skip-deps skips the check and says so;
 #   3. --docx: Published_Docs/<guide>.docx from each User_Docs/*.md (needs pandoc);
 #   4. ship.sh: commit, push, PR, merge;
 #   5. a signed tag vX.Y.Z on the merge (git's signing setup; checked with git tag -v), pushed;
@@ -33,11 +36,11 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-USAGE="usage: release.sh VERSION SUMMARY_FILE [--prerelease] [--docx] [--skip-sbom] [--sbom-anyway] [--skip-handoff] [--skip-postgres] [--dry-run] [--resume]"
+USAGE="usage: release.sh VERSION SUMMARY_FILE [--prerelease] [--docx] [--skip-sbom] [--sbom-anyway] [--skip-handoff] [--skip-postgres] [--skip-deps] [--dry-run] [--resume]"
 VERSION="${1:?$USAGE}"; VERSION="${VERSION#v}"
 SUMMARY="${2:?$USAGE}"
 shift 2
-PRE=false DOCX=false DRY=false SKIP_SBOM=false SBOM_ANYWAY=false SKIP_HANDOFF=false SKIP_POSTGRES=false RESUME=false
+PRE=false DOCX=false DRY=false SKIP_SBOM=false SBOM_ANYWAY=false SKIP_HANDOFF=false SKIP_POSTGRES=false SKIP_DEPS=false RESUME=false
 for a in "$@"; do
   case "$a" in
     --prerelease) PRE=true ;;
@@ -46,6 +49,7 @@ for a in "$@"; do
     --sbom-anyway) SBOM_ANYWAY=true ;;
     --skip-handoff) SKIP_HANDOFF=true ;;
     --skip-postgres) SKIP_POSTGRES=true ;;
+    --skip-deps) SKIP_DEPS=true ;;
     --dry-run) DRY=true ;;
     --resume) RESUME=true ;;
     *) echo "$USAGE" >&2; exit 2 ;;
@@ -137,6 +141,18 @@ if ! $SKIP_SBOM; then
   fi
 else
   echo "release: --skip-sbom: Python packages, tools and image digests in the SBOM stay as in sbom/image-snapshot.json" >&2
+fi
+# Packages: the latest versions and no known vulnerabilities (a dry run checks too: it is quick).
+if $SKIP_DEPS; then
+  echo "release: --skip-deps: the packages were not checked for newer versions or known vulnerabilities" >&2
+else
+  DEPLOG="$(mktemp)"
+  if ! "$PY" "$HERE/dep_check.py" >"$DEPLOG" 2>&1; then
+    cat "$DEPLOG" >&2
+    echo "release: the package check failed: update the packages (tools/helpers/lock-python.sh --upgrade, npm update in web/) or record a hold in tools/helpers/dep_check.allow.json, then rebuild; or pass --skip-deps" >&2
+    exit 1
+  fi
+  tail -n 1 "$DEPLOG" >&2
 fi
 AI_CHECK="$(mktemp -d)"
 build_ai_files "$AI_CHECK" || { rm -rf "$AI_CHECK"; exit 1; }
