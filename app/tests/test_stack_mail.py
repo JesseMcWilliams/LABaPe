@@ -330,3 +330,73 @@ def test_authentik_gets_the_address(client, monkeypatch):
         monkeypatch.setattr(httpx, "patch", lambda url, json=None, **kw: calls.append((url, json)) or httpx.Response(200, request=httpx.Request("PATCH", url)))
         assert authentik_mail.sync(db, u) == ""
     assert calls == [("https://ak.example.test/api/v3/core/users/7/", {"email": "dee@jlm.abq"})]
+
+
+class _FakeAdmin:
+    """A stand-in for akadmin's client: records posts, answers the lookups grant_user makes."""
+    def __init__(self, superuser=False, known=True):
+        self.superuser, self.known, self.posts = superuser, known, []
+
+    def get(self, url, params=None, **kw):
+        req = httpx.Request("GET", url)
+        if "/core/users/" in url:
+            res = [{"username": params["username"], "pk": 41, "is_superuser": self.superuser}] if self.known else []
+            return httpx.Response(200, json={"results": res}, request=req)
+        return httpx.Response(200, json={"results": [{"name": "labape-mail-sync", "pk": "role-1"}]}, request=req)
+
+    def post(self, url, json=None, **kw):
+        self.posts.append((url, json))
+        return httpx.Response(200, request=httpx.Request("POST", url))
+
+
+def _fake_akadmin(monkeypatch, fake):
+    import contextlib
+    from labape import authentik_admin as aa, elevated
+    from labape.security import put_secret
+    with session_factory()() as db:
+        appsettings.put(db, "directory", appsettings.DirectorySettings(enabled=True, api_url="https://ak.example.test"))
+        put_secret(db, aa.SECRET, "pw")
+    monkeypatch.setattr(aa, "admin_client", lambda *a, **k: contextlib.nullcontext(fake))
+    return elevated
+
+
+def test_grant_gives_the_account_one_user(client, monkeypatch):
+    fake = _FakeAdmin()
+    elevated = _fake_akadmin(monkeypatch, fake)
+    with session_factory()() as db:
+        assert elevated.grant_user(db, "dee") == ""
+    url, body = fake.posts[0]
+    assert url.endswith("/rbac/permissions/assigned_by_roles/role-1/assign/")
+    assert body == {"permissions": ["authentik_core.view_user", "authentik_core.change_user"],
+                    "model": "authentik_core.user", "object_pk": "41"}
+
+
+def test_grant_never_gives_an_administrator(client, monkeypatch):
+    fake = _FakeAdmin(superuser=True)
+    elevated = _fake_akadmin(monkeypatch, fake)
+    with session_factory()() as db:
+        assert "administrator" in elevated.grant_user(db, "boss")
+    assert fake.posts == []
+
+
+def test_sync_grants_then_writes(client, monkeypatch):
+    from labape import authentik_mail, elevated
+    from labape.models import User
+    from labape.security import put_secret
+    seen, calls = [], []
+    with session_factory()() as db:
+        u = User(provider="oidc", subject="s9", username="eve", email="eve@jlm.lan", groups=[])
+        db.add(u)
+        db.commit()
+        appsettings.put(db, "directory", appsettings.DirectorySettings(enabled=True, api_url="https://ak.example.test"))
+        put_secret(db, authentik_mail.ELEVATED_SECRET, "tok")
+        answers = [[], [{"username": "eve", "pk": 9, "email": ""}]]      # not visible yet, visible once granted
+        monkeypatch.setattr(httpx, "get", lambda url, **kw: httpx.Response(200, json={"results": answers.pop(0)},
+                                                                           request=httpx.Request("GET", url)))
+        monkeypatch.setattr(elevated, "grant_user", lambda db, name: seen.append(name) or "")
+        monkeypatch.setattr(httpx, "patch", lambda url, json=None, **kw: calls.append((url, json)) or httpx.Response(200, request=httpx.Request("PATCH", url)))
+        assert authentik_mail.sync(db, u) == ""
+        assert seen == ["eve"] and calls == [("https://ak.example.test/api/v3/core/users/9/", {"email": "eve@jlm.lan"})]
+        monkeypatch.setattr(elevated, "grant_user", lambda db, name: "eve is an Authentik administrator")
+        monkeypatch.setattr(httpx, "get", lambda url, **kw: httpx.Response(200, json={"results": []}, request=httpx.Request("GET", url)))
+        assert "administrator" in authentik_mail.sync(db, u)
