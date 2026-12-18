@@ -400,3 +400,21 @@ def test_sync_grants_then_writes(client, monkeypatch):
         monkeypatch.setattr(elevated, "grant_user", lambda db, name: "eve is an Authentik administrator")
         monkeypatch.setattr(httpx, "get", lambda url, **kw: httpx.Response(200, json={"results": []}, request=httpx.Request("GET", url)))
         assert "administrator" in authentik_mail.sync(db, u)
+
+
+def test_sync_treats_a_403_listing_as_not_granted_yet(client, monkeypatch):
+    from labape import authentik_mail, elevated
+    from labape.models import User
+    from labape.security import put_secret
+    seen = []
+    with session_factory()() as db:
+        u = User(provider="oidc", subject="s10", username="fay", email="fay@jlm.lan", groups=[])
+        db.add(u)
+        db.commit()
+        appsettings.put(db, "directory", appsettings.DirectorySettings(enabled=True, api_url="https://ak.example.test"))
+        put_secret(db, authentik_mail.ELEVATED_SECRET, "tok")
+        answers = [httpx.Response(403, json={}), httpx.Response(200, json={"results": [{"username": "fay", "pk": 3, "email": ""}]})]
+        monkeypatch.setattr(httpx, "get", lambda url, **kw: (lambda r: (setattr(r, "_request", httpx.Request("GET", url)), r)[1])(answers.pop(0)))
+        monkeypatch.setattr(elevated, "grant_user", lambda db, name: seen.append(name) or "")
+        monkeypatch.setattr(httpx, "patch", lambda url, json=None, **kw: httpx.Response(200, request=httpx.Request("PATCH", url)))
+        assert authentik_mail.sync(db, u) == "" and seen == ["fay"]

@@ -24,6 +24,8 @@ ELEVATED_SECRET = elevated.PREFIX + elevated.MAILER
 def _find(base: str, headers: dict, verify, username: str) -> list[dict]:
     r = httpx.get(f"{base}/api/v3/core/users/", params={"username": username, "page_size": 10},
                   headers=headers, timeout=8, verify=verify)
+    if r.status_code == 403:             # an account with no user granted yet may not list users at all
+        return []
     r.raise_for_status()
     return [u for u in r.json().get("results", []) if str(u.get("username", "")).lower() == username.lower()]
 
