@@ -12,16 +12,16 @@
 | Version | LABaPe 0.8.6 (`app/pyproject.toml`, `web/package.json`) |
 | Captured | 2026-12-16, from the lab stack's worker container (labape:local, built as v0.8.5-16-gb0786c3) and the images it runs. A release captures it from a clean `main` (`tools/helpers/release.sh`) |
 | Python | **Locked**: `container/requirements.txt` pins every package the image installs, with hashes (`tools/helpers/lock-python.sh`; `app/pyproject.toml` declares only lower bounds). The "installed" versions below are what the lab image has; 52 packages (3 from Debian, 49 from pip) |
-| Web (npm) | `web/package-lock.json`: 208 packages, every version and integrity hash (110 are bundled into the UI, 98 are build tooling only; the image carries just the built files) |
+| Web (npm) | `web/package-lock.json`: 177 packages, every version and integrity hash (110 are bundled into the UI, 67 are build tooling only; the image carries just the built files) |
 | Images, tools | Pins from `container/Dockerfile`, `container/compose.yaml` and `tools/authentik-test/compose.yaml`; image digests as pulled on the lab |
 | Licenses | As the packages and projects declare them (Python and npm metadata; the images' upstream projects). **Debian packages' licenses aren't recorded here**: each package's is in `/usr/share/doc/<package>/copyright`. Not a legal review, and **not a vulnerability scan**: feed the CycloneDX file to a scanner (Grype, Trivy, OSV-Scanner) for that |
 | LABaPe's own license | AGPL-3.0-only (`LICENSE`; `app/pyproject.toml` and `web/package.json` say so too) |
 | Not covered | Operating-system ISOs and VM templates you supply (Windows Server, Rocky, Debian); what runs *inside* an environment's VMs beyond section 9; the lab hosts' own operating systems |
 
-Summary: 52 Python, 208 npm, 22 explicitly installed Debian packages
+Summary: 52 Python, 177 npm, 22 explicitly installed Debian packages
 (of 267 in the worker image and 116 in the syslog image), 16 third-party images,
 4 engine tools, 5 Ansible collections, 3 OpenTofu providers, 2 Packer plugins.
-CycloneDX components: 310.
+CycloneDX components: 279.
 
 ## 2. How the pieces fit
 
@@ -44,23 +44,23 @@ Direct dependencies, as declared in `app/pyproject.toml`, and the two the image 
 
 | Package | Declared | Locked | In the lab image | License | What it is for |
 |---|---|---|---|---|---|
-| fastapi | >=0.115 | 0.143.2 | 0.143.2 | MIT | The web API framework (routes, validation, dependency injection). |
-| uvicorn | >=0.30 | 0.54.0 | 0.54.0 | BSD-3-Clause | The ASGI server that runs the API; the [standard] extra adds httptools, uvloop, watchfiles, websockets and python-dotenv. |
-| SQLAlchemy | >=2.0 | 2.1.4 | 2.1.4 | MIT | Database access (ORM) for LABaPe's own tables; PostgreSQL in the stack, SQLite in tests. |
-| psycopg | >=3.2 | 3.3.6 | 3.3.6 | LGPL-3.0-only | PostgreSQL driver (psycopg 3, with the compiled binary). |
-| Authlib | >=1.3 | 1.9.1 | 1.9.1 | BSD-3-Clause | OpenID Connect client: sign-in through Authentik (and linked stacks). |
-| httpx | >=0.27 | 0.28.1 | 0.28.1 | BSD-3-Clause | HTTP client for Authentik, linked stacks, OpenBao, Conjur, downloads and the remote-update checks. |
+| fastapi | >=0.115 | 0.168.3 | 0.143.2 | MIT | The web API framework (routes, validation, dependency injection). |
+| uvicorn | >=0.30 | 0.58.0 | 0.54.0 | BSD-3-Clause | The ASGI server that runs the API; the [standard] extra adds httptools, uvloop, watchfiles, websockets and python-dotenv. |
+| SQLAlchemy | >=2.0 | 2.1.10 | 2.1.4 | MIT | Database access (ORM) for LABaPe's own tables; PostgreSQL in the stack, SQLite in tests. |
+| psycopg | >=3.2 | 3.3.10 | 3.3.6 | LGPL-3.0-only | PostgreSQL driver (psycopg 3, with the compiled binary). |
+| Authlib | >=1.3 | 1.9.12 | 1.9.1 | BSD-3-Clause | OpenID Connect client: sign-in through Authentik (and linked stacks). |
+| httpx | >=0.27 | 0.29.0 | 0.28.1 | BSD-3-Clause | HTTP client for Authentik, linked stacks, OpenBao, Conjur, downloads and the remote-update checks. |
 | itsdangerous | >=2.2 | 2.2.0 | 2.2.0 | BSD License | Signing, used by Starlette's session cookies. |
-| pydantic-settings | >=2.4 | 2.16.0 | 2.16.0 | MIT | Reads LABaPe's configuration from the environment. |
-| cryptography | >=43 | 50.0.2 | 50.0.2 | Apache-2.0 OR BSD-3-Clause | Fernet encryption of stored secrets, the platform CA's key handling and TLS helpers. |
-| PyYAML | >=6.0 | 6.0.3 | 6.0.3 | MIT | Reads and writes the YAML LABaPe feeds to Ansible and OpenTofu. |
-| python-multipart | >=0.0.9 | 0.0.32 | 0.0.32 | Apache-2.0 | Parses file and form uploads. |
-| alembic | >=1.13 | 1.20.0 | 1.20.0 | MIT | Database migrations (the schema upgrades itself at start). |
-| ansible-core | ==2.21.4 | 2.21.4 | 2.21.4 | GPL-3.0-or-later | Runs the playbooks that configure VMs (the engine). |
+| pydantic-settings | >=2.4 | 2.16.4 | 2.16.0 | MIT | Reads LABaPe's configuration from the environment. |
+| cryptography | >=43 | 51.0.1 | 50.0.2 | Apache-2.0 OR BSD-3-Clause | Fernet encryption of stored secrets, the platform CA's key handling and TLS helpers. |
+| PyYAML | >=6.0 | 6.0.5 | 6.0.3 | MIT | Reads and writes the YAML LABaPe feeds to Ansible and OpenTofu. |
+| python-multipart | >=0.0.9 | 0.0.37 | 0.0.32 | Apache-2.0 | Parses file and form uploads. |
+| alembic | >=1.13 | 1.20.1 | 1.20.0 | MIT | Database migrations (the schema upgrades itself at start). |
+| ansible-core | ==2.22.1 | 2.22.1 | 2.21.4 | GPL-3.0-or-later | Runs the playbooks that configure VMs (the engine). |
 | pywinrm | (none) | 0.5.0 | 0.5.0 | MIT License | Lets Ansible manage Windows over WinRM. |
 
 
-The lab image has exactly the locked versions.
+The lab image predates the lock for: Authlib 1.9.1 (lock: 1.9.12), PyYAML 6.0.3 (lock: 6.0.5), SQLAlchemy 2.1.4 (lock: 2.1.10), alembic 1.20.0 (lock: 1.20.1), annotated-doc 0.0.5 (lock: 0.0.7), ansible-core 2.21.4 (lock: 2.22.1), anyio 4.15.1 (lock: 4.16.0), certifi 2026.7.22 (lock: 2026.11.20), charset-normalizer 3.5.2 (lock: 3.5.3), click 8.5.0 (lock: 8.5.1), cryptography 50.0.2 (lock: 51.0.1), fastapi 0.143.2 (lock: 0.168.3), httpx 0.28.1 (lock: 0.29.0), idna 3.20 (lock: 3.22), joserfc 1.7.5 (lock: 1.8.0), opentelemetry-api 1.45.1 (lock: 1.46.2), packaging 26.3 (lock: 26.4), psycopg 3.3.6 (lock: 3.3.10), psycopg-binary 3.3.6 (lock: 3.3.10), pycparser 3.11 (lock: 3.12), pydantic 2.14.1 (lock: 2.14.4), pydantic-settings 2.16.0 (lock: 2.16.4), pydantic_core 2.50.1 (lock: 2.50.5), pyspnego 0.12.4 (lock: 0.13.0), python-multipart 0.0.32 (lock: 0.0.37), starlette 1.8.0 (lock: 1.11.0), typing-inspection 0.4.4 (lock: 0.4.5), urllib3 2.8.0 (lock: 2.8.1), uvicorn 0.54.0 (lock: 0.58.0), uvloop 0.23.0 (lock: 0.24.0), websockets 17.2 (lock: 17.4), xmltodict 1.0.4 (lock: 1.1.1). A rebuild installs the locked versions.
 Outside the lock (Debian packages the venv sees, not LABaPe's dependencies): PyGObject, chardet, libvirt-python, pip.
 
 
@@ -142,44 +142,35 @@ Built in the image's `web` stage (`npm ci` from the lock file, then `tsc` and `v
 | @mui/icons-material | ^7.3.0 | 7.3.11 | MIT | runtime | Icons for Material UI. |
 | @mui/material | ^7.3.0 | 7.3.11 | MIT | runtime | Component library (Material UI). |
 | @types/guacamole-common-js | ^1.5.5 | 1.5.5 | MIT | build only | Type definitions (build only). |
-| @types/react | ^19.1.0 | 19.3.0 | MIT | build only | Type definitions (build only). |
+| @types/react | ^19.1.0 | 19.3.4 | MIT | build only | Type definitions (build only). |
 | @types/react-dom | ^19.1.0 | 19.3.0 | MIT | build only | Type definitions (build only). |
-| @vitejs/plugin-react | ^5.0.0 | 5.2.0 | MIT | build only | Vite's React support (build only). |
-| guacamole-common-js | ^1.5.0 | 1.5.0 | Apache 2.0 | runtime | The browser side of Apache Guacamole: RDP, SSH and VNC sessions in the browser. |
-| react | ^19.1.0 | 19.3.0 | MIT | runtime | UI library. |
-| react-dom | ^19.1.0 | 19.3.0 | MIT | runtime | Renders React in the browser. |
-| react-router-dom | ^7.8.0 | 7.18.4 | MIT | runtime | Page routing. |
+| @vitejs/plugin-react | ^6.3.1 | 6.3.1 | MIT | build only | Vite's React support (build only). |
+| guacamole-common-js | ^1.5.0 | 1.6.0 | Apache-2.0 | runtime | The browser side of Apache Guacamole: RDP, SSH and VNC sessions in the browser. |
+| react | ^19.1.0 | 19.3.1 | MIT | runtime | UI library. |
+| react-dom | ^19.1.0 | 19.3.1 | MIT | runtime | Renders React in the browser. |
+| react-router-dom | ^7.8.0 | 7.18.8 | MIT | runtime | Page routing. |
 | tus-js-client | ^4.3.1 | 4.3.1 | MIT | runtime | Resumable file uploads (the tus protocol) for Files. |
-| typescript | ~5.9.2 | 5.9.3 | Apache-2.0 | build only | Type-checks the UI at build time (build only). |
-| vite | ^7.1.0 | 7.3.7 | MIT | build only | Builds and bundles the UI (build only). |
+| typescript | ^7.1.2 | 7.1.2 | Apache-2.0 | build only | Type-checks the UI at build time (build only). |
+| vite | ^8.4.4 | 8.4.4 | MIT | build only | Builds and bundles the UI (build only). |
 
 
-Licenses across all 208 locked packages: MIT 188, ISC 10, BSD-3-Clause 5, Apache-2.0 2, CC-BY-4.0 1, unknown 1, Apache 2.0 1.
+Licenses across all 177 locked packages: MIT 130, Apache-2.0 24, MPL-2.0 12, BSD-3-Clause 5, ISC 4, unknown 1, BlueOak-1.0.0 1.
 
-<details><summary>All 208 locked npm packages</summary>
+<details><summary>All 177 locked npm packages</summary>
 
 | Package | Version | License | Role |
 |---|---|---|---|
-| @babel/code-frame | 7.29.7 | MIT | runtime |
-| @babel/compat-data | 7.29.7 | MIT | build only |
-| @babel/core | 7.29.7 | MIT | build only |
-| @babel/generator | 7.29.8 | MIT | runtime |
-| @babel/helper-compilation-targets | 7.29.7 | MIT | build only |
-| @babel/helper-globals | 7.29.7 | MIT | runtime |
-| @babel/helper-module-imports | 7.29.7 | MIT | runtime |
-| @babel/helper-module-transforms | 7.29.7 | MIT | build only |
-| @babel/helper-plugin-utils | 7.29.7 | MIT | build only |
-| @babel/helper-string-parser | 7.29.7 | MIT | runtime |
-| @babel/helper-validator-identifier | 7.29.7 | MIT | runtime |
-| @babel/helper-validator-option | 7.29.7 | MIT | build only |
-| @babel/helpers | 7.29.10 | MIT | build only |
-| @babel/parser | 7.29.9 | MIT | runtime |
-| @babel/plugin-transform-react-jsx-self | 7.29.7 | MIT | build only |
-| @babel/plugin-transform-react-jsx-source | 7.29.7 | MIT | build only |
-| @babel/runtime | 7.29.10 | MIT | runtime |
-| @babel/template | 7.29.7 | MIT | runtime |
-| @babel/traverse | 7.29.10 | MIT | runtime |
-| @babel/types | 7.29.8 | MIT | runtime |
+| @babel/code-frame | 7.29.20 | MIT | runtime |
+| @babel/generator | 7.29.21 | MIT | runtime |
+| @babel/helper-globals | 7.29.17 | MIT | runtime |
+| @babel/helper-module-imports | 7.29.17 | MIT | runtime |
+| @babel/helper-string-parser | 7.29.20 | MIT | runtime |
+| @babel/helper-validator-identifier | 7.29.20 | MIT | runtime |
+| @babel/parser | 7.29.21 | MIT | runtime |
+| @babel/runtime | 7.29.20 | MIT | runtime |
+| @babel/template | 7.29.17 | MIT | runtime |
+| @babel/traverse | 7.29.20 | MIT | runtime |
+| @babel/types | 7.29.20 | MIT | runtime |
 | @emotion/babel-plugin | 11.13.5 | MIT | runtime |
 | @emotion/cache | 11.14.0 | MIT | runtime |
 | @emotion/hash | 0.9.2 | MIT | runtime |
@@ -193,35 +184,8 @@ Licenses across all 208 locked packages: MIT 188, ISC 10, BSD-3-Clause 5, Apache
 | @emotion/use-insertion-effect-with-fallbacks | 1.2.0 | MIT | runtime |
 | @emotion/utils | 1.4.2 | MIT | runtime |
 | @emotion/weak-memoize | 0.4.0 | MIT | runtime |
-| @esbuild/aix-ppc64 | 0.28.2 | MIT | build only |
-| @esbuild/android-arm | 0.28.2 | MIT | build only |
-| @esbuild/android-arm64 | 0.28.2 | MIT | build only |
-| @esbuild/android-x64 | 0.28.2 | MIT | build only |
-| @esbuild/darwin-arm64 | 0.28.2 | MIT | build only |
-| @esbuild/darwin-x64 | 0.28.2 | MIT | build only |
-| @esbuild/freebsd-arm64 | 0.28.2 | MIT | build only |
-| @esbuild/freebsd-x64 | 0.28.2 | MIT | build only |
-| @esbuild/linux-arm | 0.28.2 | MIT | build only |
-| @esbuild/linux-arm64 | 0.28.2 | MIT | build only |
-| @esbuild/linux-ia32 | 0.28.2 | MIT | build only |
-| @esbuild/linux-loong64 | 0.28.2 | MIT | build only |
-| @esbuild/linux-mips64el | 0.28.2 | MIT | build only |
-| @esbuild/linux-ppc64 | 0.28.2 | MIT | build only |
-| @esbuild/linux-riscv64 | 0.28.2 | MIT | build only |
-| @esbuild/linux-s390x | 0.28.2 | MIT | build only |
-| @esbuild/linux-x64 | 0.28.2 | MIT | build only |
-| @esbuild/netbsd-arm64 | 0.28.2 | MIT | build only |
-| @esbuild/netbsd-x64 | 0.28.2 | MIT | build only |
-| @esbuild/openbsd-arm64 | 0.28.2 | MIT | build only |
-| @esbuild/openbsd-x64 | 0.28.2 | MIT | build only |
-| @esbuild/openharmony-arm64 | 0.28.2 | MIT | build only |
-| @esbuild/sunos-x64 | 0.28.2 | MIT | build only |
-| @esbuild/win32-arm64 | 0.28.2 | MIT | build only |
-| @esbuild/win32-ia32 | 0.28.2 | MIT | build only |
-| @esbuild/win32-x64 | 0.28.2 | MIT | build only |
 | @jridgewell/gen-mapping | 0.3.13 | MIT | runtime |
-| @jridgewell/remapping | 2.3.5 | MIT | build only |
-| @jridgewell/resolve-uri | 3.1.2 | MIT | runtime |
+| @jridgewell/resolve-uri | 3.1.3 | MIT | runtime |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT | runtime |
 | @jridgewell/trace-mapping | 0.3.31 | MIT | runtime |
 | @mui/core-downloads-tracker | 7.3.11 | MIT | runtime |
@@ -232,86 +196,97 @@ Licenses across all 208 locked packages: MIT 188, ISC 10, BSD-3-Clause 5, Apache
 | @mui/system | 7.3.11 | MIT | runtime |
 | @mui/types | 7.4.12 | MIT | runtime |
 | @mui/utils | 7.3.11 | MIT | runtime |
-| @napi-rs/lzma-linux-x64-gnu | 1.5.1 | MIT | build only |
+| @oxc-project/types | 0.163.0 | MIT | build only |
 | @popperjs/core | 2.11.8 | MIT | runtime |
-| @rolldown/pluginutils | 1.0.0-rc.3 | MIT | build only |
-| @rollup/rollup-android-arm-eabi | 4.64.5 | MIT | build only |
-| @rollup/rollup-android-arm64 | 4.64.5 | MIT | build only |
-| @rollup/rollup-darwin-arm64 | 4.64.5 | MIT | build only |
-| @rollup/rollup-darwin-x64 | 4.64.5 | MIT | build only |
-| @rollup/rollup-freebsd-arm64 | 4.64.5 | MIT | build only |
-| @rollup/rollup-freebsd-x64 | 4.64.5 | MIT | build only |
-| @rollup/rollup-linux-arm-gnueabihf | 4.64.5 | MIT | build only |
-| @rollup/rollup-linux-arm-musleabihf | 4.64.5 | MIT | build only |
-| @rollup/rollup-linux-arm64-gnu | 4.64.5 | MIT | build only |
-| @rollup/rollup-linux-arm64-musl | 4.64.5 | MIT | build only |
-| @rollup/rollup-linux-loong64-gnu | 4.64.5 | MIT | build only |
-| @rollup/rollup-linux-loong64-musl | 4.64.5 | MIT | build only |
-| @rollup/rollup-linux-ppc64-gnu | 4.64.5 | MIT | build only |
-| @rollup/rollup-linux-ppc64-musl | 4.64.5 | MIT | build only |
-| @rollup/rollup-linux-riscv64-gnu | 4.64.5 | MIT | build only |
-| @rollup/rollup-linux-riscv64-musl | 4.64.5 | MIT | build only |
-| @rollup/rollup-linux-s390x-gnu | 4.64.5 | MIT | build only |
-| @rollup/rollup-linux-x64-gnu | 4.64.5 | MIT | build only |
-| @rollup/rollup-linux-x64-musl | 4.64.5 | MIT | build only |
-| @rollup/rollup-openbsd-x64 | 4.64.5 | MIT | build only |
-| @rollup/rollup-openharmony-arm64 | 4.64.5 | MIT | build only |
-| @rollup/rollup-win32-arm64-msvc | 4.64.5 | MIT | build only |
-| @rollup/rollup-win32-ia32-msvc | 4.64.5 | MIT | build only |
-| @rollup/rollup-win32-x64-gnu | 4.64.5 | MIT | build only |
-| @rollup/rollup-win32-x64-msvc | 4.64.5 | MIT | build only |
-| @types/babel__core | 7.20.5 | MIT | build only |
-| @types/babel__generator | 7.27.0 | MIT | build only |
-| @types/babel__template | 7.4.4 | MIT | build only |
-| @types/babel__traverse | 7.28.0 | MIT | build only |
-| @types/estree | 1.0.9 | MIT | build only |
+| @rolldown/binding-android-arm-eabi | 1.5.1 | MIT | build only |
+| @rolldown/binding-android-arm64 | 1.5.1 | MIT | build only |
+| @rolldown/binding-darwin-arm64 | 1.5.1 | MIT | build only |
+| @rolldown/binding-darwin-x64 | 1.5.1 | MIT | build only |
+| @rolldown/binding-freebsd-x64 | 1.5.1 | MIT | build only |
+| @rolldown/binding-linux-arm-gnueabihf | 1.5.1 | MIT | build only |
+| @rolldown/binding-linux-arm64-gnu | 1.5.1 | MIT | build only |
+| @rolldown/binding-linux-arm64-musl | 1.5.1 | MIT | build only |
+| @rolldown/binding-linux-ppc64-gnu | 1.5.1 | MIT | build only |
+| @rolldown/binding-linux-s390x-gnu | 1.5.1 | MIT | build only |
+| @rolldown/binding-linux-x64-gnu | 1.5.1 | MIT | build only |
+| @rolldown/binding-linux-x64-musl | 1.5.1 | MIT | build only |
+| @rolldown/binding-openharmony-arm64 | 1.5.1 | MIT | build only |
+| @rolldown/binding-wasm32-wasi | 1.5.1 | MIT | build only |
+| @rolldown/binding-win32-arm64-msvc | 1.5.1 | MIT | build only |
+| @rolldown/binding-win32-x64-msvc | 1.5.1 | MIT | build only |
+| @rolldown/pluginutils | 1.1.2 | MIT | build only |
 | @types/guacamole-common-js | 1.5.5 | MIT | build only |
 | @types/parse-json | 4.0.2 | MIT | runtime |
 | @types/prop-types | 15.7.15 | MIT | runtime |
-| @types/react | 19.3.0 | MIT | build only |
+| @types/react | 19.3.4 | MIT | build only |
 | @types/react-dom | 19.3.0 | MIT | build only |
 | @types/react-transition-group | 4.4.12 | MIT | runtime |
-| @vitejs/plugin-react | 5.2.0 | MIT | build only |
+| @typescript/typescript-aix-ppc64 | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-android-arm64 | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-darwin-arm64 | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-darwin-x64 | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-freebsd-arm64 | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-freebsd-x64 | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-linux-arm | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-linux-arm64 | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-linux-loong64 | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-linux-mips64el | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-linux-ppc64 | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-linux-riscv64 | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-linux-s390x | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-linux-x64 | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-netbsd-arm64 | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-netbsd-x64 | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-openbsd-arm64 | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-openbsd-x64 | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-sunos-x64 | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-win32-arm64 | 7.1.2 | Apache-2.0 | build only |
+| @typescript/typescript-win32-x64 | 7.1.2 | Apache-2.0 | build only |
+| @vitejs/plugin-react | 6.3.1 | MIT | build only |
 | babel-plugin-macros | 3.1.0 | MIT | runtime |
-| baseline-browser-mapping | 2.11.28 | Apache-2.0 | build only |
-| browserslist | 4.29.3 | MIT | build only |
 | buffer-from | 1.1.2 | MIT | runtime |
 | callsites | 3.1.0 | MIT | runtime |
-| caniuse-lite | 1.0.30001815 | CC-BY-4.0 | build only |
 | clsx | 2.1.1 | MIT | runtime |
-| combine-errors | 3.0.3 | unknown | runtime |
+| combine-errors | 3.0.4 | unknown | runtime |
 | convert-source-map | 1.9.0 | MIT | runtime |
-| convert-source-map | 2.0.0 | MIT | build only |
 | cookie | 1.1.1 | MIT | runtime |
 | cosmiconfig | 7.1.0 | MIT | runtime |
-| csstype | 3.2.3 | MIT | runtime |
+| csstype | 3.2.4 | MIT | runtime |
 | custom-error-instance | 2.1.1 | ISC | runtime |
 | debug | 4.4.3 | MIT | runtime |
+| detect-libc | 2.1.2 | Apache-2.0 | build only |
 | dom-helpers | 5.2.1 | MIT | runtime |
-| electron-to-chromium | 1.5.452 | ISC | build only |
 | error-ex | 1.3.4 | MIT | runtime |
 | es-errors | 1.3.0 | MIT | runtime |
-| esbuild | 0.28.2 | MIT | build only |
-| escalade | 3.2.0 | MIT | build only |
 | escape-string-regexp | 4.0.0 | MIT | runtime |
 | fdir | 6.5.0 | MIT | build only |
 | find-root | 1.1.0 | MIT | runtime |
 | fsevents | 2.3.3 | MIT | build only |
 | function-bind | 1.1.2 | MIT | runtime |
-| gensync | 1.0.0-beta.2 | MIT | build only |
-| graceful-fs | 4.2.11 | ISC | runtime |
-| guacamole-common-js | 1.5.0 | Apache 2.0 | runtime |
+| graceful-fs | 4.2.12 | BlueOak-1.0.0 | runtime |
+| guacamole-common-js | 1.6.0 | Apache-2.0 | runtime |
 | hasown | 2.0.4 | MIT | runtime |
 | hoist-non-react-statics | 3.3.2 | BSD-3-Clause | runtime |
 | import-fresh | 3.3.1 | MIT | runtime |
 | is-arrayish | 0.2.1 | MIT | runtime |
-| is-core-module | 2.17.0 | MIT | runtime |
+| is-core-module | 2.19.0 | MIT | runtime |
 | is-stream | 2.0.1 | MIT | runtime |
-| js-base64 | 3.9.4 | BSD-3-Clause | runtime |
+| js-base64 | 3.9.10 | BSD-3-Clause | runtime |
 | js-tokens | 4.0.0 | MIT | runtime |
 | jsesc | 3.1.0 | MIT | runtime |
 | json-parse-even-better-errors | 2.3.1 | MIT | runtime |
-| json5 | 2.2.3 | MIT | build only |
+| lightningcss | 1.33.0 | MPL-2.0 | build only |
+| lightningcss-android-arm64 | 1.33.0 | MPL-2.0 | build only |
+| lightningcss-darwin-arm64 | 1.33.0 | MPL-2.0 | build only |
+| lightningcss-darwin-x64 | 1.33.0 | MPL-2.0 | build only |
+| lightningcss-freebsd-x64 | 1.33.0 | MPL-2.0 | build only |
+| lightningcss-linux-arm-gnueabihf | 1.33.0 | MPL-2.0 | build only |
+| lightningcss-linux-arm64-gnu | 1.33.0 | MPL-2.0 | build only |
+| lightningcss-linux-arm64-musl | 1.33.0 | MPL-2.0 | build only |
+| lightningcss-linux-x64-gnu | 1.33.0 | MPL-2.0 | build only |
+| lightningcss-linux-x64-musl | 1.33.0 | MPL-2.0 | build only |
+| lightningcss-win32-arm64-msvc | 1.33.0 | MPL-2.0 | build only |
+| lightningcss-win32-x64-msvc | 1.33.0 | MPL-2.0 | build only |
 | lines-and-columns | 1.2.4 | MIT | runtime |
 | lodash._baseiteratee | 4.7.0 | MIT | runtime |
 | lodash._basetostring | 4.12.0 | MIT | runtime |
@@ -322,10 +297,9 @@ Licenses across all 208 locked packages: MIT 188, ISC 10, BSD-3-Clause 5, Apache
 | lodash.throttle | 4.1.1 | MIT | runtime |
 | lodash.uniqby | 4.5.0 | MIT | runtime |
 | loose-envify | 1.4.0 | MIT | runtime |
-| lru-cache | 5.1.1 | ISC | build only |
 | ms | 2.1.3 | MIT | runtime |
 | nanoid | 3.3.20 | MIT | build only |
-| node-releases | 2.0.58 | MIT | build only |
+| napi-windows-process-start-time | 0.1.0 | MIT | build only |
 | object-assign | 4.1.1 | MIT | runtime |
 | parent-module | 1.0.1 | MIT | runtime |
 | parse-json | 5.2.0 | MIT | runtime |
@@ -333,41 +307,36 @@ Licenses across all 208 locked packages: MIT 188, ISC 10, BSD-3-Clause 5, Apache
 | path-type | 4.0.0 | MIT | runtime |
 | picocolors | 1.1.1 | ISC | runtime |
 | picomatch | 4.0.7 | MIT | build only |
-| postcss | 8.5.29 | MIT | build only |
+| postcss | 8.5.35 | MIT | build only |
 | prop-types | 15.8.1 | MIT | runtime |
 | proper-lockfile | 4.1.2 | MIT | runtime |
 | querystringify | 2.2.0 | MIT | runtime |
-| react | 19.3.0 | MIT | runtime |
-| react-dom | 19.3.0 | MIT | runtime |
+| react | 19.3.1 | MIT | runtime |
+| react-dom | 19.3.1 | MIT | runtime |
 | react-is | 16.13.1 | MIT | runtime |
 | react-is | 16.13.1 | MIT | runtime |
-| react-is | 19.3.0 | MIT | runtime |
-| react-refresh | 0.18.0 | MIT | build only |
-| react-router | 7.18.4 | MIT | runtime |
-| react-router-dom | 7.18.4 | MIT | runtime |
+| react-is | 19.3.1 | MIT | runtime |
+| react-router | 7.18.8 | MIT | runtime |
+| react-router-dom | 7.18.8 | MIT | runtime |
 | react-transition-group | 4.4.5 | BSD-3-Clause | runtime |
 | requires-port | 1.0.0 | MIT | runtime |
-| resolve | 1.22.13 | MIT | runtime |
+| resolve | 1.22.14 | MIT | runtime |
 | resolve-from | 4.0.0 | MIT | runtime |
 | retry | 0.12.0 | MIT | runtime |
-| rollup | 4.64.5 | MIT | build only |
+| rolldown | 1.5.1 | MIT | build only |
 | scheduler | 0.28.0 | MIT | runtime |
-| semver | 6.3.1 | ISC | build only |
-| set-cookie-parser | 2.7.2 | MIT | runtime |
+| set-cookie-parser | 2.7.3 | MIT | runtime |
 | signal-exit | 3.0.7 | ISC | runtime |
 | source-map | 0.5.7 | BSD-3-Clause | runtime |
-| source-map-js | 1.2.2 | BSD-3-Clause | build only |
+| source-map-js | 1.3.0 | BSD-3-Clause | build only |
 | stylis | 4.2.0 | MIT | runtime |
 | supports-preserve-symlinks-flag | 1.0.0 | MIT | runtime |
 | tinyglobby | 0.2.17 | MIT | build only |
 | tus-js-client | 4.3.1 | MIT | runtime |
-| typescript | 5.9.3 | Apache-2.0 | build only |
-| update-browserslist-db | 1.3.4 | MIT | build only |
+| typescript | 7.1.2 | Apache-2.0 | build only |
 | url-parse | 1.5.10 | MIT | runtime |
-| vite | 7.3.7 | MIT | build only |
-| yallist | 3.1.1 | ISC | build only |
+| vite | 8.4.4 | MIT | build only |
 | yaml | 1.10.3 | ISC | runtime |
-| yaml | 2.9.1 | ISC | build only |
 
 </details>
 
