@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import base64
 import datetime as dt
+import hashlib
+import json
 import logging
 import os
 import re
@@ -35,9 +37,9 @@ KEY = "mailbox"
 STATUS_KEY = "mailbox_status"
 ADMIN_SECRET = "mailbox/admin"
 SERVICE = "labape-mailbox"
-SCRIPT = "labape-forward"
+SCRIPT = "labape-forward"          # a user's script is named for its content: labape-forward-<hash>
 EVERY_SECONDS = 120
-USING = ["urn:ietf:params:jmap:core", "urn:stalwart:jmap"]
+USING = ["urn:ietf:params:jmap:core", "urn:stalwart:jmap", "urn:ietf:params:jmap:sieve"]
 CERT_DAYS = 30
 RENEW_DAYS = 10
 _last = 0.0
@@ -67,7 +69,7 @@ def config(db: Session) -> dict:
     c = dict(row.value or {}) if row else {}
     return {"enabled": bool(c.get("enabled", False)), "hostname": c.get("hostname", ""), "bootstrapped": bool(c.get("bootstrapped", False)),
             "restarted": bool(c.get("restarted", False)),
-            "catch_all": bool(c.get("catch_all", True)), "bind": c.get("bind", "")}
+            "catch_all": bool(c.get("catch_all", True)), "bind": c.get("bind", ""), "relay": c.get("relay", "")}
 
 
 def save(db: Session, c: dict) -> None:
@@ -143,6 +145,21 @@ class Jmap:
         if properties:
             args["properties"] = properties
         return self.call(f"{obj}/get", args, account).get("list", [])
+
+    def upload(self, account: str, data: bytes, kind: str = "application/sieve") -> str:
+        """Store a blob in the user's account (a Sieve script's text goes in this way) and return its id."""
+        try:
+            r = httpx.post(f"{self.base}/jmap/upload/{account}/", content=data, timeout=self.timeout,
+                           headers={"Authorization": self.auth, "Content-Type": kind})
+            r.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise MailboxError(f"the mail server refused an upload: {exc}") from exc
+        return r.json()["blobId"]
+
+    def mine(self, obj: str, account: str, properties: list[str] | None = None) -> list[dict]:
+        """The objects of one user's account, listed with `query`, which is scoped to the account."""
+        ids = self.call(f"{obj}/query", {}, account).get("ids", [])
+        return self.get(obj, account, ids=ids, properties=properties) if ids else []
 
     def set(self, obj: str, account: str | None = None, **parts) -> dict:
         """create / update / destroy; a rejected item raises with the server's reason."""
@@ -237,7 +254,7 @@ def bootstrap(db: Session) -> bool:
     if not got.get("secret"):
         raise MailboxError("the mail server didn't return its administrator's secret (already set up by hand?)")
     put_secret(db, ADMIN_SECRET, got["secret"])
-    save(db, {**c, "bootstrapped": True, "restarted": False})
+    save(db, {**c, "bootstrapped": True, "restarted": False, "relay": ""})
     try:
         recovery_file().unlink()
     except OSError:
@@ -267,6 +284,38 @@ def _forward_script(to: str) -> str:
     return f'require ["copy"];\nredirect :copy "{to}";\n'
 
 
+def set_forward(j: Jmap, account: str, to: str) -> bool:
+    """Make the user's active Sieve script copy their mail to `to` ("" removes it). Uses the user's own JMAP Sieve scripts:
+    `x:SieveUserScript` is a list of global scripts, not the user's (found live). The script is named for its text, so a
+    changed address makes a new one. Returns whether anything changed."""
+    want = f"{SCRIPT}-{hashlib.sha1(to.encode()).hexdigest()[:10]}" if to else ""
+    mine = [x for x in j.call("SieveScript/get", {"ids": None, "properties": ["name", "isActive"]}, account).get("list", [])
+            if str(x.get("name", "")).startswith(SCRIPT)]
+    if want and any(x["name"] == want and x.get("isActive") for x in mine):
+        return False
+    if not want and not mine:
+        return False
+    args: dict = {}
+    if want:
+        blob = j.upload(account, _forward_script(to).encode())
+        args["create"] = {"s": {"name": want, "blobId": blob}}
+        args["onSuccessActivateScript"] = "#s"
+    else:
+        args["onSuccessDeactivateScript"] = True
+        args["destroy"] = [x["id"] for x in mine]
+    _sieve_set(j, account, args)
+    if want and any(x["name"] != want for x in mine):         # the old script is destroyed once the new one is active
+        _sieve_set(j, account, {"destroy": [x["id"] for x in mine if x["name"] != want]})
+    return True
+
+
+def _sieve_set(j: Jmap, account: str, args: dict) -> None:
+    out = j.call("SieveScript/set", args, account)
+    for kind in ("notCreated", "notDestroyed"):
+        for key, err in (out.get(kind) or {}).items():
+            raise MailboxError(f"Sieve script {key}: {err.get('type')} {err.get('description', '')}".strip())
+
+
 def sync_accounts(db: Session, j: Jmap, c: dict) -> dict:
     """Create the missing accounts, keep forwards and the catch-all; returns counts."""
     dom = domain(db)
@@ -292,19 +341,10 @@ def sync_accounts(db: Session, j: Jmap, c: dict) -> dict:
         if not acct:
             continue
         desired = u.forward_to.strip() if u and u.forward_to and u.disabled_at is None else ""
-        scripts = {s["name"]: s for s in j.get("x:SieveUserScript", account=acct["id"], ids=None, properties=["name", "contents", "isActive"])}
-        cur = scripts.get(SCRIPT)
-        if desired and (not cur or cur.get("contents") != _forward_script(desired) or not cur.get("isActive")):
-            if cur:
-                j.set("x:SieveUserScript", account=acct["id"], update={cur["id"]: {"contents": _forward_script(desired), "isActive": True}})
-            else:
-                j.set("x:SieveUserScript", account=acct["id"], create={"s": {"name": SCRIPT, "isActive": True, "contents": _forward_script(desired)}})
-            forwards += 1
-        elif not desired and cur:
-            j.set("x:SieveUserScript", account=acct["id"], destroy=[cur["id"]])
+        if set_forward(j, acct["id"], desired):
             forwards += 1
         if u and u.disabled_at is not None:         # a disabled user's app passwords stop working
-            ids = [p["id"] for p in j.get("x:AppPassword", account=acct["id"], ids=None, properties=["description"])]
+            ids = [p["id"] for p in j.mine("x:AppPassword", acct["id"], ["description"])]
             if ids:
                 j.set("x:AppPassword", account=acct["id"], destroy=ids)
     dom_row = j.get("x:Domain", ids=[dom_id], properties=["catchAllAddress"])[0]
@@ -379,6 +419,42 @@ def ensure_settings(j: Jmap) -> None:
         j.set("x:Action", create={"r": {"@type": "ReloadSettings"}})
 
 
+RELAY_ROUTE = "labape-relay"
+_LOCAL_THEN_RELAY = {"else": f"'{RELAY_ROUTE}'", "match": {"0": {"if": "is_local_domain(rcpt_domain)", "then": "'local'"}}}
+_DEFAULT_ROUTE = {"else": "'mx'", "match": {"0": {"if": "is_local_domain(rcpt_domain)", "then": "'local'"}}}
+
+
+def ensure_relay(db: Session, j: Jmap, c: dict) -> str:
+    """Send mail for addresses outside the lab through the stack's outgoing mail server (Settings -> Email), the one
+    the copier and LABaPe's own alerts use (question 257). The server has no relay of its own, so a forward to an
+    outside address would otherwise try to reach the other domain's mail server directly. Returns the new signature
+    to remember ("" when relaying is off); only touches the server when the settings changed."""
+    cfg = appsettings.get(db, "smtp")
+    password = get_secret(db, appsettings.SMTP_PASSWORD_SECRET) or ""
+    want = cfg.enabled and bool(cfg.host)
+    sig = hashlib.sha256(json.dumps([cfg.host, cfg.port, cfg.security, cfg.username, password]).encode()).hexdigest() if want else ""
+    if sig == c.get("relay", ""):
+        return sig
+    routes = {r.get("name"): r for r in j.get("x:MtaRoute", properties=["name"])}
+    existing = routes.get(RELAY_ROUTE)
+    if want:
+        body = {"@type": "Relay", "name": RELAY_ROUTE, "description": "LABaPe: Settings -> Email", "host": cfg.host,
+                "port": cfg.port, "protocol": "smtp", "implicitTls": cfg.security == "ssl",
+                "auth": ({"@type": "Basic", "username": cfg.username, "secret": {"@type": "Value", "secret": password}}
+                         if cfg.username else {"@type": "None"})}
+        if existing:
+            j.set("x:MtaRoute", update={existing["id"]: {k: v for k, v in body.items() if k not in ("@type", "name")}})
+        else:
+            j.set("x:MtaRoute", create={"r": body})
+        j.set("x:MtaOutboundStrategy", update={"singleton": {"route": _LOCAL_THEN_RELAY}})
+    else:
+        j.set("x:MtaOutboundStrategy", update={"singleton": {"route": _DEFAULT_ROUTE}})
+        if existing:
+            j.set("x:MtaRoute", destroy=[existing["id"]])
+    j.set("x:Action", create={"r": {"@type": "ReloadSettings"}})
+    return sig
+
+
 # --- status and the worker ---------------------------------------------------------------------
 
 def health(db: Session) -> dict | None:
@@ -423,6 +499,9 @@ def sync(db: Session) -> dict:
         j = admin_login(db, c)
         note = ensure_certificate(db, j, c)
         ensure_settings(j)
+        sig = ensure_relay(db, j, c)
+        if sig != c.get("relay", ""):
+            save(db, {**config(db), "relay": sig})
         out = sync_accounts(db, j, c)
         _set_status(db, ok=True, note=note, **out)
         return {"ok": True, **out}

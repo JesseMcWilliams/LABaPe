@@ -2,6 +2,7 @@
 import datetime as dt
 
 import pytest
+from sqlalchemy import select
 
 from labape import appsettings, mailbox, mailforward, update
 from labape.config import get_settings
@@ -20,10 +21,14 @@ class FakeStalwart:
     def __init__(self):
         self.domains = {"b": {"name": "labape.test", "catchAllAddress": None}}
         self.accounts = {}                    # id -> {name, description, @type}
-        self.scripts = {}                     # account id -> {id: {...}}
+        self.scripts = {}                     # account id -> {id: {name, isActive, contents}} (JMAP SieveScript)
+        self.blobs = {}
+        self.script_sets = 0
         self.apps = {}                        # account id -> {id: {...}}
         self.certs = {}
         self.spam = {"singleton": {"enable": True}}
+        self.routes = {}
+        self.strategy = {"singleton": {}}
         self.reloaded = 0
         self.bootstrapped = None
         self.n = 0
@@ -44,6 +49,11 @@ class FakeStalwart:
 
             def call(self, method, args, account=None):
                 return fake.handle(self.user, self.password, method, args, account)
+
+            def upload(self, account, data, kind="application/sieve"):
+                fake.n += 1
+                fake.blobs[f"blob{fake.n}"] = data.decode()
+                return f"blob{fake.n}"
         return J()
 
     def handle(self, user, password, method, args, account):
@@ -55,9 +65,8 @@ class FakeStalwart:
             return {"updated": {"singleton": {"username": "admin@labape.test", "secret": "perm-secret"}}}
         if user != "admin@labape.test" or password != "perm-secret":
             raise mailbox.MailboxError("the mail server refused LABaPe's administrator login")
-        store = {"x:Domain": self.domains, "x:Account": self.accounts, "x:Certificate": self.certs}.get(obj)
-        if obj == "x:SieveUserScript":
-            store = self.scripts.setdefault(account, {})
+        store = {"x:Domain": self.domains, "x:Account": self.accounts, "x:Certificate": self.certs,
+                 "x:MtaRoute": self.routes, "x:MtaOutboundStrategy": self.strategy}.get(obj)
         if obj == "x:Action":
             self.reloaded += 1
             store = {}
@@ -65,6 +74,30 @@ class FakeStalwart:
             store = self.spam
         if obj == "x:AppPassword":
             store = self.apps.setdefault(account, {})
+        if method == "SieveScript/get":
+            return {"list": [{**v, "id": k} for k, v in self.scripts.setdefault(account, {}).items()]}
+        if method == "SieveScript/set":
+            mine, out = self.scripts.setdefault(account, {}), {}
+            self.script_sets += 1
+            for key, val in (args.get("create") or {}).items():
+                nid = self._id()
+                mine[nid] = {"name": val["name"], "contents": self.blobs[val["blobId"]], "isActive": False}
+                out.setdefault("created", {})[key] = {"id": nid}
+                if args.get("onSuccessActivateScript") == "#" + key:
+                    for other in mine.values():
+                        other["isActive"] = False
+                    mine[nid]["isActive"] = True
+            if args.get("onSuccessDeactivateScript"):
+                for other in mine.values():
+                    other["isActive"] = False
+            for key in args.get("destroy") or []:
+                if mine.get(key, {}).get("isActive"):
+                    out.setdefault("notDestroyed", {})[key] = {"type": "scriptIsActive"}
+                else:
+                    mine.pop(key, None)
+            return out
+        if op == "query":
+            return {"ids": list(store)}
         if op == "get":
             ids = args.get("ids")
             return {"list": [{**v, "id": k} for k, v in store.items() if ids is None or k in ids]}
@@ -166,6 +199,7 @@ def test_forward_scripts_follow_the_forward_to_address(stalwart):
         bob = next(i for i, a in stalwart.accounts.items() if a["name"] == "bob")
         script = next(iter(stalwart.scripts[bob].values()))
         assert 'redirect :copy "bob@example.org"' in script["contents"] and script["isActive"]
+        assert script["name"].startswith("labape-forward-")
         assert mailforward.targets(db) and mailbox.handles_forward(db)         # Mailpit's copier steps aside
         u = db.query(User).filter_by(username="bob").one()
         u.forward_to = ""
@@ -228,3 +262,48 @@ def test_not_available_without_the_compose_service(client, monkeypatch, db_reset
     _admin_session(client)
     assert client.get("/api/admin/mailbox").json()["available"] is False
     assert client.post("/api/admin/mailbox/enable", json={}).status_code == 409
+
+
+def test_outside_mail_goes_through_the_email_settings(stalwart):
+    from labape import appsettings
+    from labape.security import put_secret
+    with session_factory()() as db:
+        _first(db, stalwart)
+        assert stalwart.routes == {} and stalwart.strategy["singleton"] == {}        # no Email settings: nothing changed
+        appsettings.put(db, "smtp", appsettings.SmtpSettings(enabled=True, host="smtp.example.test", port=587,
+                                                             security="starttls", username="u", from_address="a@b.example"))
+        put_secret(db, appsettings.SMTP_PASSWORD_SECRET, "pw")
+        assert mailbox.sync(db)["ok"]
+        (route,) = stalwart.routes.values()
+        assert route["host"] == "smtp.example.test" and route["port"] == 587 and route["implicitTls"] is False
+        assert route["auth"] == {"@type": "Basic", "username": "u", "secret": {"@type": "Value", "secret": "pw"}}
+        assert stalwart.strategy["singleton"]["route"]["else"] == "'labape-relay'"
+        reloads = stalwart.reloaded
+        assert mailbox.sync(db)["ok"] and stalwart.reloaded == reloads               # unchanged: not rewritten
+        put_secret(db, appsettings.SMTP_PASSWORD_SECRET, "pw2")                      # a new password is carried over
+        assert mailbox.sync(db)["ok"]
+        (route,) = stalwart.routes.values()
+        assert route["auth"]["secret"]["secret"] == "pw2" and len(stalwart.routes) == 1
+        appsettings.put(db, "smtp", appsettings.SmtpSettings(enabled=False))          # off again: back to direct delivery
+        assert mailbox.sync(db)["ok"]
+        assert stalwart.routes == {} and stalwart.strategy["singleton"]["route"]["else"] == "'mx'"
+
+
+def test_a_forward_is_written_once_and_replaced_when_the_address_changes(stalwart):
+    with session_factory()() as db:
+        _first(db, stalwart)
+        _users(db)
+        assert mailbox.sync(db)["ok"]
+        bob = next(a for a, v in stalwart.scripts.items() if v)
+        sets = stalwart.script_sets
+        assert mailbox.sync(db)["ok"] and mailbox.sync(db)["ok"]
+        assert stalwart.script_sets == sets                               # unchanged: not written again
+        user = db.scalar(select(User).where(User.username == "bob"))
+        user.forward_to = "bob@elsewhere.example"
+        db.commit()
+        assert mailbox.sync(db)["ok"]
+        (script,) = stalwart.scripts[bob].values()                        # the old one is gone, one active script remains
+        assert "bob@elsewhere.example" in script["contents"] and script["isActive"]
+        user.forward_to = ""
+        db.commit()
+        assert mailbox.sync(db)["ok"] and stalwart.scripts[bob] == {}
