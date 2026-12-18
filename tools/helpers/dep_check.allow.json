@@ -1,1 +1,7 @@
-{"outdated": {}, "vulns": {}}
+{
+  "outdated": {
+    "@mui/material": "MUI 9 renames icons (HelpOutline, ErrorOutline, MailOutline ...) and drops inputProps/slotProps forms: a UI migration of its own, to be checked page by page in a browser",
+    "@mui/icons-material": "moves with @mui/material"
+  },
+  "vulns": {}
+}
