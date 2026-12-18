@@ -42,7 +42,7 @@ def _open_stream(cfg: SyslogSettings, timeout: float) -> tuple[socket.socket, so
     try:
         sock = raw
         if cfg.protocol == "tls":
-            ctx = ssl.create_default_context()
+            ctx = _tls(cfg)
             if not cfg.verify_tls:
                 ctx.check_hostname = False
                 ctx.verify_mode = ssl.CERT_NONE
@@ -193,6 +193,14 @@ def audit_to_syslog(cfg: SyslogSettings, event: dict) -> None:
         log.warning("syslog queue full; dropping an audit event")
 
 
+def _tls(cfg: SmtpSettings) -> ssl.SSLContext:
+    """The stack's own mailbox server has a certificate from the platform CA, so trust that too."""
+    if cfg.host == "labape-mailbox":
+        from . import ca
+        return ca.trust()
+    return ssl.create_default_context()
+
+
 def send_email(cfg: SmtpSettings, password: str, to: list[str], subject: str, body: str, timeout: float = 20) -> None:
     msg = EmailMessage()
     msg["From"] = cfg.from_address
@@ -200,12 +208,12 @@ def send_email(cfg: SmtpSettings, password: str, to: list[str], subject: str, bo
     msg["Subject"] = subject
     msg.set_content(body)
     if cfg.security == "ssl":
-        server = smtplib.SMTP_SSL(cfg.host, cfg.port, timeout=timeout, context=ssl.create_default_context())
+        server = smtplib.SMTP_SSL(cfg.host, cfg.port, timeout=timeout, context=_tls(cfg))
     else:
         server = smtplib.SMTP(cfg.host, cfg.port, timeout=timeout)
     try:
         if cfg.security == "starttls":
-            server.starttls(context=ssl.create_default_context())
+            server.starttls(context=_tls(cfg))
         if cfg.username:
             server.login(cfg.username, password)
         server.send_message(msg)
@@ -219,13 +227,13 @@ def send_email(cfg: SmtpSettings, password: str, to: list[str], subject: str, bo
 def smtp_check(cfg: SmtpSettings, password: str, timeout: float = 10) -> None:
     """Connect, STARTTLS and log in as send_email does, without sending; raises on failure."""
     if cfg.security == "ssl":
-        server = smtplib.SMTP_SSL(cfg.host, cfg.port, timeout=timeout, context=ssl.create_default_context())
+        server = smtplib.SMTP_SSL(cfg.host, cfg.port, timeout=timeout, context=_tls(cfg))
     else:
         server = smtplib.SMTP(cfg.host, cfg.port, timeout=timeout)
     try:
         server.ehlo()
         if cfg.security == "starttls":
-            server.starttls(context=ssl.create_default_context())
+            server.starttls(context=_tls(cfg))
         if cfg.username:
             server.login(cfg.username, password)
     finally:

@@ -87,14 +87,14 @@ class FakeStalwart:
                     for other in mine.values():
                         other["isActive"] = False
                     mine[nid]["isActive"] = True
-            if args.get("onSuccessDeactivateScript"):
-                for other in mine.values():
-                    other["isActive"] = False
-            for key in args.get("destroy") or []:
+            for key in args.get("destroy") or []:         # as the real server: destroys first, so an active script refuses
                 if mine.get(key, {}).get("isActive"):
-                    out.setdefault("notDestroyed", {})[key] = {"type": "scriptIsActive"}
+                    out.setdefault("notDestroyed", {})[key] = {"type": "sieveIsActive"}
                 else:
                     mine.pop(key, None)
+            if args.get("onSuccessDeactivateScript") and not out.get("notDestroyed"):
+                for other in mine.values():
+                    other["isActive"] = False
             return out
         if op == "query":
             return {"ids": list(store)}
@@ -307,3 +307,31 @@ def test_a_forward_is_written_once_and_replaced_when_the_address_changes(stalwar
         user.forward_to = ""
         db.commit()
         assert mailbox.sync(db)["ok"] and stalwart.scripts[bob] == {}
+
+
+def test_own_mail_goes_through_the_mailbox_server(stalwart, client):
+    from labape import appsettings
+    from labape.security import get_secret
+    with session_factory()() as db:
+        _first(db, stalwart)
+        appsettings.put(db, "smtp", appsettings.SmtpSettings(enabled=True, host="smtp.example.test", port=587, from_address="a@b.example"))
+        cfg, pw = mailbox.smtp_for(db)
+        assert cfg.host == "smtp.example.test"                                       # switch off: Settings -> Email
+        mailbox.save(db, {**mailbox.config(db), "own_mail": True})
+        assert mailbox.smtp_for(db)[0].host == "smtp.example.test"                   # on, but no login made yet: unchanged
+        assert mailbox.sync(db)["ok"]
+        assert get_secret(db, mailbox.OWN_SECRET) == "app_generated"
+        assert any(a["name"] == "labape" for a in stalwart.accounts.values())
+        cfg, pw = mailbox.smtp_for(db)
+        assert (cfg.host, cfg.port, cfg.security, cfg.username, pw) == ("labape-mailbox", 465, "ssl", "labape@labape.test", "app_generated")
+        assert cfg.from_address == "labape@labape.test"                              # the account's own sender
+        appsettings.put(db, "smtp", appsettings.SmtpSettings(enabled=False))        # outside server off: still sends internally
+        cfg, _ = mailbox.smtp_for(db)
+        assert cfg.enabled and cfg.from_address == "labape@labape.test"
+        own = next(i for i, a in stalwart.accounts.items() if a["name"] == "labape")
+        assert mailbox.sync(db)["ok"] and mailbox.sync(db)["ok"] and len(stalwart.apps[own]) == 1       # one login, not one per pass
+
+
+def test_own_mail_needs_the_server_and_has_an_api(client, stalwart):
+    _admin_session(client)
+    assert client.put("/api/admin/mailbox/own-mail", json={"own_mail": True}).status_code == 409

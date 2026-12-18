@@ -17,7 +17,6 @@ from .. import appsettings, notify
 from ..config import get_settings
 from ..db import session_factory
 from ..models import ApiToken, AuditLog, DiskSample, Job, Setting, User, UserError, utcnow
-from ..security import get_secret
 
 log = logging.getLogger("labape.maintenance")
 FINISHED = ("succeeded", "failed", "cancelled")
@@ -201,8 +200,9 @@ def purge_recordings(days: int, root: Path = RECORDINGS) -> int:
 
 def notify_job(db: Session, job: Job) -> None:
     """Email the requester when their job finishes, if that's turned on."""
-    cfg = appsettings.get(db, "smtp", cached=True)
-    if not (cfg.enabled and cfg.notify_jobs and cfg.host and cfg.from_address):
+    from .. import mailbox
+    cfg, smtp_password = mailbox.smtp_for(db)
+    if not (cfg.enabled and appsettings.get(db, "smtp", cached=True).notify_jobs and cfg.host and cfg.from_address):
         return
     user = db.scalar(select(User).where(User.username == job.requested_by))
     to = (user.email or "") if user else ""
@@ -213,7 +213,7 @@ def notify_job(db: Session, job: Job) -> None:
     body = (f"Job {job.id} ({job.type}) {job.state}"
             f"{'' if job.exit_code is None else f' with exit code {job.exit_code}'}.\n\n"
             f"Details and log: {base}/jobs/{job.id}\n")
-    notify.email_in_background(cfg, get_secret(db, appsettings.SMTP_PASSWORD_SECRET) or "", [to], subject, body,
+    notify.email_in_background(cfg, smtp_password, [to], subject, body,
                                on_done=record_email)
 
 

@@ -73,6 +73,21 @@ def sync_now(request: Request, db: Session = Depends(get_db), p: Principal = Dep
     return {**mailbox.status(db), "result": out}
 
 
+class OwnMailIn(BaseModel):
+    own_mail: bool
+
+
+@router.put("/api/admin/mailbox/own-mail")
+def put_own_mail(body: OwnMailIn, request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_roles("admin"))):
+    """Send LABaPe's own mail (alerts, job and lease emails) through this server (question 257)."""
+    c = mailbox.config(db)
+    if body.own_mail and not (c["enabled"] and c["bootstrapped"]):
+        raise FieldError("own_mail", "Set up the mail server first.", status_code=409)
+    mailbox.save(db, {**c, "own_mail": body.own_mail})
+    audit(db, p.username, "mailbox.own_mail", detail={"on": body.own_mail}, source_ip=client_ip(request))
+    return mailbox.status(db)
+
+
 @router.put("/api/admin/mailbox/catch-all")
 def put_catch_all(body: CatchAllIn, request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_roles("admin"))):
     c = mailbox.config(db)
