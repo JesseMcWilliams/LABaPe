@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import base64
 import datetime as dt
+import hashlib
+import json
 import logging
 import os
 import re
@@ -67,7 +69,7 @@ def config(db: Session) -> dict:
     c = dict(row.value or {}) if row else {}
     return {"enabled": bool(c.get("enabled", False)), "hostname": c.get("hostname", ""), "bootstrapped": bool(c.get("bootstrapped", False)),
             "restarted": bool(c.get("restarted", False)),
-            "catch_all": bool(c.get("catch_all", True)), "bind": c.get("bind", "")}
+            "catch_all": bool(c.get("catch_all", True)), "bind": c.get("bind", ""), "relay": c.get("relay", "")}
 
 
 def save(db: Session, c: dict) -> None:
@@ -237,7 +239,7 @@ def bootstrap(db: Session) -> bool:
     if not got.get("secret"):
         raise MailboxError("the mail server didn't return its administrator's secret (already set up by hand?)")
     put_secret(db, ADMIN_SECRET, got["secret"])
-    save(db, {**c, "bootstrapped": True, "restarted": False})
+    save(db, {**c, "bootstrapped": True, "restarted": False, "relay": ""})
     try:
         recovery_file().unlink()
     except OSError:
@@ -379,6 +381,42 @@ def ensure_settings(j: Jmap) -> None:
         j.set("x:Action", create={"r": {"@type": "ReloadSettings"}})
 
 
+RELAY_ROUTE = "labape-relay"
+_LOCAL_THEN_RELAY = {"else": f"'{RELAY_ROUTE}'", "match": {"0": {"if": "is_local_domain(rcpt_domain)", "then": "'local'"}}}
+_DEFAULT_ROUTE = {"else": "'mx'", "match": {"0": {"if": "is_local_domain(rcpt_domain)", "then": "'local'"}}}
+
+
+def ensure_relay(db: Session, j: Jmap, c: dict) -> str:
+    """Send mail for addresses outside the lab through the stack's outgoing mail server (Settings -> Email), the one
+    the copier and LABaPe's own alerts use (question 257). The server has no relay of its own, so a forward to an
+    outside address would otherwise try to reach the other domain's mail server directly. Returns the new signature
+    to remember ("" when relaying is off); only touches the server when the settings changed."""
+    cfg = appsettings.get(db, "smtp")
+    password = get_secret(db, appsettings.SMTP_PASSWORD_SECRET) or ""
+    want = cfg.enabled and bool(cfg.host)
+    sig = hashlib.sha256(json.dumps([cfg.host, cfg.port, cfg.security, cfg.username, password]).encode()).hexdigest() if want else ""
+    if sig == c.get("relay", ""):
+        return sig
+    routes = {r.get("name"): r for r in j.get("x:MtaRoute", properties=["name"])}
+    existing = routes.get(RELAY_ROUTE)
+    if want:
+        body = {"@type": "Relay", "name": RELAY_ROUTE, "description": "LABaPe: Settings -> Email", "host": cfg.host,
+                "port": cfg.port, "protocol": "smtp", "implicitTls": cfg.security == "ssl",
+                "auth": ({"@type": "Basic", "username": cfg.username, "secret": {"@type": "Value", "secret": password}}
+                         if cfg.username else {"@type": "None"})}
+        if existing:
+            j.set("x:MtaRoute", update={existing["id"]: {k: v for k, v in body.items() if k not in ("@type", "name")}})
+        else:
+            j.set("x:MtaRoute", create={"r": body})
+        j.set("x:MtaOutboundStrategy", update={"singleton": {"route": _LOCAL_THEN_RELAY}})
+    else:
+        j.set("x:MtaOutboundStrategy", update={"singleton": {"route": _DEFAULT_ROUTE}})
+        if existing:
+            j.set("x:MtaRoute", destroy=[existing["id"]])
+    j.set("x:Action", create={"r": {"@type": "ReloadSettings"}})
+    return sig
+
+
 # --- status and the worker ---------------------------------------------------------------------
 
 def health(db: Session) -> dict | None:
@@ -423,6 +461,9 @@ def sync(db: Session) -> dict:
         j = admin_login(db, c)
         note = ensure_certificate(db, j, c)
         ensure_settings(j)
+        sig = ensure_relay(db, j, c)
+        if sig != c.get("relay", ""):
+            save(db, {**config(db), "relay": sig})
         out = sync_accounts(db, j, c)
         _set_status(db, ok=True, note=note, **out)
         return {"ok": True, **out}

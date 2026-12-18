@@ -24,6 +24,8 @@ class FakeStalwart:
         self.apps = {}                        # account id -> {id: {...}}
         self.certs = {}
         self.spam = {"singleton": {"enable": True}}
+        self.routes = {}
+        self.strategy = {"singleton": {}}
         self.reloaded = 0
         self.bootstrapped = None
         self.n = 0
@@ -55,7 +57,8 @@ class FakeStalwart:
             return {"updated": {"singleton": {"username": "admin@labape.test", "secret": "perm-secret"}}}
         if user != "admin@labape.test" or password != "perm-secret":
             raise mailbox.MailboxError("the mail server refused LABaPe's administrator login")
-        store = {"x:Domain": self.domains, "x:Account": self.accounts, "x:Certificate": self.certs}.get(obj)
+        store = {"x:Domain": self.domains, "x:Account": self.accounts, "x:Certificate": self.certs,
+                 "x:MtaRoute": self.routes, "x:MtaOutboundStrategy": self.strategy}.get(obj)
         if obj == "x:SieveUserScript":
             store = self.scripts.setdefault(account, {})
         if obj == "x:Action":
@@ -228,3 +231,28 @@ def test_not_available_without_the_compose_service(client, monkeypatch, db_reset
     _admin_session(client)
     assert client.get("/api/admin/mailbox").json()["available"] is False
     assert client.post("/api/admin/mailbox/enable", json={}).status_code == 409
+
+
+def test_outside_mail_goes_through_the_email_settings(stalwart):
+    from labape import appsettings
+    from labape.security import put_secret
+    with session_factory()() as db:
+        _first(db, stalwart)
+        assert stalwart.routes == {} and stalwart.strategy["singleton"] == {}        # no Email settings: nothing changed
+        appsettings.put(db, "smtp", appsettings.SmtpSettings(enabled=True, host="smtp.example.test", port=587,
+                                                             security="starttls", username="u", from_address="a@b.example"))
+        put_secret(db, appsettings.SMTP_PASSWORD_SECRET, "pw")
+        assert mailbox.sync(db)["ok"]
+        (route,) = stalwart.routes.values()
+        assert route["host"] == "smtp.example.test" and route["port"] == 587 and route["implicitTls"] is False
+        assert route["auth"] == {"@type": "Basic", "username": "u", "secret": {"@type": "Value", "secret": "pw"}}
+        assert stalwart.strategy["singleton"]["route"]["else"] == "'labape-relay'"
+        reloads = stalwart.reloaded
+        assert mailbox.sync(db)["ok"] and stalwart.reloaded == reloads               # unchanged: not rewritten
+        put_secret(db, appsettings.SMTP_PASSWORD_SECRET, "pw2")                      # a new password is carried over
+        assert mailbox.sync(db)["ok"]
+        (route,) = stalwart.routes.values()
+        assert route["auth"]["secret"]["secret"] == "pw2" and len(stalwart.routes) == 1
+        appsettings.put(db, "smtp", appsettings.SmtpSettings(enabled=False))          # off again: back to direct delivery
+        assert mailbox.sync(db)["ok"]
+        assert stalwart.routes == {} and stalwart.strategy["singleton"]["route"]["else"] == "'mx'"
