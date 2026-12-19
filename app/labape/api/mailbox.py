@@ -121,10 +121,12 @@ def user_app_password(user_id: int, body: AppPasswordIn, request: Request, db: S
 
 
 @router.get("/api/mailbox/info")
-def info(db: Session = Depends(get_db), _: Principal = Depends(current_principal)):
-    """What a mail client needs (the page for everyone who signs in): server name and ports, when the server is on."""
+def info(db: Session = Depends(get_db), p: Principal = Depends(current_principal)):
+    """What a mail client needs (the page for everyone who signs in): server name and ports, when the server is on,
+    and the signed-in user's own mailbox address (empty when their address isn't in the internal domain)."""
     c = mailbox.config(db)
     if not (c["enabled"] and c["bootstrapped"]):
         return {"enabled": False}
-    return {"enabled": True, "host": c["hostname"], "imaps": 993, "submissions": 465, "domain": mailbox.domain(db)}
-
+    user = db.get(User, p.user_id)
+    mine = next((f"{name}@{mailbox.domain(db)}" for name, u in mailbox.wanted(db).items() if user and u and u.id == user.id), "")
+    return {"enabled": True, "host": c["hostname"], "imaps": 993, "submissions": 465, "domain": mailbox.domain(db), "address": mine}

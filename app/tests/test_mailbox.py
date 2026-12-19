@@ -378,3 +378,19 @@ def test_a_refused_rename_makes_a_new_account_and_keeps_the_old(stalwart, monkey
         out = mailbox.sync(db)
         assert out["ok"] and out["renamed"] == 0 and out["created"] == 1, out
         assert sorted(a["name"] for a in stalwart.accounts.values()) == ["alice", "alicia", "bob", "dave", "postmaster"]
+
+
+def test_info_gives_the_users_own_address(client, stalwart):
+    _admin_session(client)
+    with session_factory()() as db:
+        _users(db)
+        mailbox.enable(db, "root")
+        mailbox.save(db, {**mailbox.config(db), "bootstrapped": True})
+        me = client.get("/api/auth/me").json()
+        u = db.get(User, me["id"]) if "id" in me else None
+        if u is None:
+            u = db.scalars(select(User).where(User.username == me["username"])).one()
+        u.email = "admin1@labape.test"
+        db.commit()
+    got = client.get("/api/mailbox/info").json()
+    assert got["enabled"] and got["address"] == "admin1@labape.test" and got["imaps"] == 993

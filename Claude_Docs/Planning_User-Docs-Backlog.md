@@ -11,5 +11,6 @@ User-visible changes not yet covered in `User_Docs/`. One line each; remove a li
 - Admin -> Users -> Email: *Copy their mail to* (admins only), and that the address is set in Authentik too (LABaPe makes its own narrow account, authentik-mailer, on first use; it needs akadmin's stored password) (Admin guide, Users).
 - Admin -> Mail -> Mailboxes: *Send LABaPe's own mail through this server* (what it changes, that Settings -> Email stays the outside relay) (Admin guide, Mail).
 - Admin -> Mail -> Mailboxes: outside addresses go out through Settings -> Email (Admin guide, Mail).
+- My mailbox (user menu): mail client settings and an app password for your own mailbox (Web interface guide, new section "My mailbox"; HelpHere already points at it).
 - Admin -> Mail -> Mailboxes: a changed address renames the mailbox; the mailbox mail is in the stack backup and restore (Admin guide, Mail and Backup).
 - Admin -> Mail -> Mailboxes (Stalwart): set up, app passwords, catch-all, domain rules (Admin guide, Mail; Web interface guide: reading mail with a client). Design §95.
