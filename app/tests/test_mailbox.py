@@ -335,3 +335,46 @@ def test_own_mail_goes_through_the_mailbox_server(stalwart, client):
 def test_own_mail_needs_the_server_and_has_an_api(client, stalwart):
     _admin_session(client)
     assert client.put("/api/admin/mailbox/own-mail", json={"own_mail": True}).status_code == 409
+
+
+def test_backup_and_restore_carry_the_mailbox_volumes():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    backup = (root / "deploy" / "stack-backup.sh").read_text(encoding="utf-8")
+    restore = (root / "deploy" / "stack-restore.sh").read_text(encoding="utf-8")
+    assert "labape-mailbox-data labape-mailbox-etc" in backup
+    # the profile service isn't started by a plain `up -d`: the restore starts it when the backup held its mail
+    assert "--profile mailbox up -d labape-mailbox" in restore and "labape-mailbox-data.tgz" in restore
+
+
+def test_a_changed_address_renames_the_mailbox(stalwart):
+    with session_factory()() as db:
+        _users(db)
+        _first(db, stalwart)
+        alice_id = next(i for i, a in stalwart.accounts.items() if a["name"] == "alice")
+        u = db.scalars(select(User).where(User.username == "alice")).one()
+        u.email = "alicia@labape.test"
+        db.commit()
+        out = mailbox.sync(db)
+        assert out["renamed"] == 1 and out["created"] == 0, out
+        assert stalwart.accounts[alice_id]["name"] == "alicia"             # the same account, with its mail
+        assert sorted(a["name"] for a in stalwart.accounts.values()) == ["alicia", "bob", "dave", "postmaster"]
+
+
+def test_a_refused_rename_makes_a_new_account_and_keeps_the_old(stalwart, monkeypatch):
+    with session_factory()() as db:
+        _users(db)
+        _first(db, stalwart)
+        u = db.scalars(select(User).where(User.username == "alice")).one()
+        u.email = "alicia@labape.test"
+        db.commit()
+        real = stalwart.handle
+
+        def refuse(user, password, method, args, account):
+            if method == "x:Account/set" and any("name" in v for v in (args.get("update") or {}).values()):
+                return {"notUpdated": {k: {"type": "forbidden"} for k in args["update"]}}
+            return real(user, password, method, args, account)
+        monkeypatch.setattr(stalwart, "handle", refuse)
+        out = mailbox.sync(db)
+        assert out["ok"] and out["renamed"] == 0 and out["created"] == 1, out
+        assert sorted(a["name"] for a in stalwart.accounts.values()) == ["alice", "alicia", "bob", "dave", "postmaster"]
