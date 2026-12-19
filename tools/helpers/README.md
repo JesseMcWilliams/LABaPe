@@ -56,6 +56,7 @@ For example, in `~/.bashrc`: `export LABAPE_LAB_SSH=user@labhost LABAPE_LAB_KEY=
 | `live/host_setup.py` | lab (container) | Each host's alert and disk setup state (design §83); `apply HOST_ID` queues the installer's alert and disk steps on that host, waits and prints the log |
 | `live/host_logs.py` | lab | Which hosts forward their own logs to the stack syslog; `on`/`off` HOST_ID |
 | `live/alert_to.py` | lab | Settings → Monitoring "Email alerts to": show or set |
+| `live/mailbox_check.py` | lab (container) | The mailbox server end to end: an app password for a user id, a message from that mailbox to itself over submission (465), read back over IMAPS (993) (`--list`: the INBOX's newest subjects). Prints no password; TLS isn't verified |
 | `live/stack_mail.py` | lab (container) | The stack's own Mailpit: status, the admin-only route, a test email, its inbox, forwarding through a server (`relay`) or off |
 | `live/mail_check.sh` | lab host | The environment's mail server: send a test message over STARTTLS and read it back through Mailpit's API |
 | `live/package_updates.py` | lab (container) | Catalog → Updates: list the sources, or check (all or one) and wait |

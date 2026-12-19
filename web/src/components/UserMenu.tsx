@@ -50,6 +50,8 @@ export default function UserMenu({ me, onLogout }: { me: Me; onLogout: () => voi
           <Divider sx={{ my: 1.5 }} />
           <Button size="small" component={RouterLink} to="/tokens" onClick={() => setAnchor(null)} sx={{ mb: 1 }}
             title="Tokens for scripts and CI to call the LABaPe API">API tokens</Button>
+          <Button size="small" component={RouterLink} to="/mailbox" onClick={() => setAnchor(null)} sx={{ mb: 1 }}
+            title="Your mailbox on the stack's mailbox server: settings for a mail client and an app password">My mailbox</Button>
           <Stack direction="row" spacing={1} sx={{ justifyContent: "space-between" }}>
             <ActionButton variant="outlined" startIcon={<RefreshIcon />} disabled={!canReload} allowInMaintenance
               tip="Re-read your groups from Authentik so permission changes apply now"

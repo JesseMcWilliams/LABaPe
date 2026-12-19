@@ -41,6 +41,7 @@ import VmDetail from "./pages/VmDetail";
 import Syslog from "./pages/Syslog";
 import Links from "./pages/Links";
 import Tokens from "./pages/Tokens";
+import MyMailbox from "./pages/MyMailbox";
 import Quotas from "./pages/Quotas";
 import Users from "./pages/Users";
 import UserMenu from "./components/UserMenu";
@@ -195,6 +196,7 @@ export default function App() {
           <Route path="/syslog" element={<Syslog />} />
           <Route path="/jobs/:id" element={<JobDetail />} />
           <Route path="/tokens" element={<Tokens />} />
+          <Route path="/mailbox" element={<MyMailbox />} />
           <Route path="/admin" element={<AdminLayout />}>
             <Route path="hosts" element={<Hosts />} />
             <Route path="hosts/:id" element={<HostDetail />} />

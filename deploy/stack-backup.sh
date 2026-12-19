@@ -112,8 +112,10 @@ elif [ -f "$AK/.env" ]; then
 fi
 
 # --- volumes --------------------------------------------------------------------
+# The mailbox server's two volumes (mail, and the data-store pointer it needs) are copied while it runs; its store
+# (RocksDB) recovers from its log on the next start, so a restore may lose the last few seconds of mail.
 say "copying the volumes"
-VOLS=(labape-ca labape-openbao labape-data labape-syslog-tls caddy-data labape-forgejo labape-forgejo-config labape-forgejo-conf)
+VOLS=(labape-ca labape-openbao labape-data labape-syslog-tls caddy-data labape-forgejo labape-forgejo-config labape-forgejo-conf labape-mailbox-data labape-mailbox-etc)
 [ $RECORDINGS = 1 ] && VOLS+=(labape-recordings)
 for v in "${VOLS[@]}"; do
   $RT volume inspect "${PROJECT}_$v" >/dev/null 2>&1 || continue
