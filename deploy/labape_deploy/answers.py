@@ -157,6 +157,15 @@ ANSWERS: dict[str, Answer] = {a.name: a for a in [
            "give a host name such as git.example.lan (not an address)"),
     Answer("ForgejoSshPort", "Port Forgejo's git-over-SSH server is published on (the host's own sshd keeps 22)",
            default="2222", validate=lambda v: None if str(v).isdigit() and 1 <= int(v) <= 65535 else "give a port number"),
+    # The mailbox server (design §95, Stalwart): off by default; it needs the update agent to start it.
+    Answer("InstallMailbox", "Install the mailbox server (a real mailbox for each user, read over IMAPS)? Needs the update agent",
+           kind="bool", default=False),
+    Answer("MailDomain", "Internal email domain (the part after @ in the users' addresses, e.g. lab.lan)",
+           default=lambda a: "" if _is_ip(a.get("WebHostname", "")) else ".".join(str(a.get("WebHostname", "")).lower().split(".")[1:]),
+           validate=lambda v: None if _is_name(v) and "." in str(v) else "give a domain such as lab.lan (not an address)"),
+    Answer("MailboxHostname", "Name mail clients use for the mailbox server (it must resolve to this host)",
+           default=lambda a: f"mail.{a.get('MailDomain')}" if a.get("MailDomain") else "",
+           validate=lambda v: None if _is_name(v) else "give a host name such as mail.lab.lan (not an address)"),
     Answer("InstallUpdateAgent", "Install the update agent (updates and secret rotation from the web interface)?",
            kind="bool", default=True),
     # An answer file from before this question that named an existing provider (or none) keeps it.

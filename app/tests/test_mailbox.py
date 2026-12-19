@@ -394,3 +394,18 @@ def test_info_gives_the_users_own_address(client, stalwart):
         db.commit()
     got = client.get("/api/mailbox/info").json()
     assert got["enabled"] and got["address"] == "admin1@labape.test" and got["imaps"] == 993
+
+
+def test_cli_mailbox_enable_sets_the_domain_and_asks_the_agent(stalwart, capsys):
+    import argparse
+    from labape import cli
+    with session_factory()() as db:
+        appsettings.put(db, "stack_mail", appsettings.get(db, "stack_mail").model_copy(update={"internal_domain": ""}))
+    args = argparse.Namespace(domain="Lab.Test", hostname="mail.lab.test", bind="172.21.20.11", force=False)
+    assert cli.cmd_mailbox_enable(args) == 0
+    with session_factory()() as db:
+        assert appsettings.get(db, "stack_mail").internal_domain == "lab.test"
+        assert mailbox.config(db)["enabled"] and mailbox.config(db)["hostname"] == "mail.lab.test"
+    assert stalwart.sent == [("mailbox", "enable", {"address": "172.21.20.11"})]
+    # a different domain is refused without --force
+    assert cli.cmd_mailbox_enable(argparse.Namespace(domain="other.test", hostname="", bind="", force=False)) == 1
