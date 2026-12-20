@@ -425,3 +425,26 @@ def test_the_server_name_can_be_changed_and_the_old_certificate_goes(client, sta
     j = mailbox.Jmap("admin@labape.test", "perm-secret")
     mailbox._drop_stale_certificates(j, {"mail.jlm.lan", "labape-mailbox", "localhost"})
     assert sorted(stalwart.certs) == ["new", "other"]                  # only this server's own old certificate was removed
+
+
+def test_app_passwords_can_be_listed_and_revoked(client, stalwart):
+    _admin_session(client)
+    with session_factory()() as db:
+        _users(db)
+        _first(db, stalwart)
+        bob = db.scalars(select(User).where(User.username == "bob")).one()
+        alice = db.scalars(select(User).where(User.username == "alice")).one()
+        made = mailbox.create_app_password(db, bob, "phone")
+        mailbox.create_app_password(db, bob, "laptop")
+        mailbox.create_app_password(db, alice, "alice's")
+        assert [p["description"] for p in mailbox.list_app_passwords(db, bob)["items"]] == ["phone", "laptop"]
+        assert "password" in made and "secret" not in str(mailbox.list_app_passwords(db, bob))        # a secret is never listed again
+        listing = client.get(f"/api/admin/mailbox/users/{bob.id}/app-passwords").json()
+        assert listing["limit"] == 5 and len(listing["items"]) == 2
+        alice_pw = mailbox.list_app_passwords(db, alice)["items"][0]["id"]
+        # one user's id can't be used to remove another's
+        assert client.delete(f"/api/admin/mailbox/users/{bob.id}/app-passwords/{alice_pw}").status_code == 404
+        first = listing["items"][0]["id"]
+        left = client.delete(f"/api/admin/mailbox/users/{bob.id}/app-passwords/{first}").json()
+        assert [p["description"] for p in left["items"]] == ["laptop"]
+        assert len(mailbox.list_app_passwords(db, alice)["items"]) == 1
