@@ -409,3 +409,19 @@ def test_cli_mailbox_enable_sets_the_domain_and_asks_the_agent(stalwart, capsys)
     assert stalwart.sent == [("mailbox", "enable", {"address": "172.21.20.11"})]
     # a different domain is refused without --force
     assert cli.cmd_mailbox_enable(argparse.Namespace(domain="other.test", hostname="", bind="", force=False)) == 1
+
+
+def test_the_server_name_can_be_changed_and_the_old_certificate_goes(client, stalwart):
+    _admin_session(client)
+    with session_factory()() as db:
+        assert client.put("/api/admin/mailbox/hostname", json={"hostname": "mail.other.test"}).status_code == 409    # not set up yet
+        mailbox.enable(db, "root", hostname="mail.labape.test")
+    assert client.put("/api/admin/mailbox/hostname", json={"hostname": "bad host"}).status_code == 422
+    r = client.put("/api/admin/mailbox/hostname", json={"hostname": "Mail.Jlm.Lan"})
+    assert r.status_code == 200 and r.json()["hostname"] == "mail.jlm.lan"
+    stalwart.certs.update({"old": {"subjectAlternativeNames": ["mail.labape.test", "labape-mailbox", "localhost"]},
+                           "new": {"subjectAlternativeNames": ["mail.jlm.lan", "labape-mailbox", "localhost"]},
+                           "other": {"subjectAlternativeNames": ["something.else"]}})
+    j = mailbox.Jmap("admin@labape.test", "perm-secret")
+    mailbox._drop_stale_certificates(j, {"mail.jlm.lan", "labape-mailbox", "localhost"})
+    assert sorted(stalwart.certs) == ["new", "other"]                  # only this server's own old certificate was removed
