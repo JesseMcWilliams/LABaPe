@@ -97,7 +97,7 @@ services:
   # recipients through a real SMTP server: Admin -> Mail sets that, and supervise.sh restarts Mailpit with the
   # new options. SMTP 1025 is published on LABAPE_MAIL_BIND (default 127.0.0.1); the UI (8025) stays inside the stack.
   labape-mailpit:
-    image: docker.io/axllent/mailpit:v1.31.5
+    image: docker.io/axllent/mailpit:v1.35.1
     restart: unless-stopped
     logging: *logging
     entrypoint: ["/bin/sh", "/usr/local/bin/labape-mailpit.sh"]
@@ -249,7 +249,7 @@ services:
   # hosts file LABaPe writes into update/dns/ and forwards everything else; it listens on 5353 inside and is published
   # on port 53 of one address of the host (LABAPE_DNS_BIND, set by the update agent), so the host's own resolver keeps 127.0.0.53.
   labape-dns:
-    image: coredns/coredns:1.12.4
+    image: coredns/coredns:1.15.0
     profiles: [dns]
     restart: unless-stopped
     logging: *logging
@@ -377,7 +377,7 @@ services:
     cap_add: [NET_RAW]
 
   caddy:
-    image: docker.io/library/caddy:2.11.7
+    image: docker.io/library/caddy:2.11.9
     restart: unless-stopped
     logging: *logging
     depends_on: [labape-api]
@@ -414,7 +414,7 @@ services:
   # LABAPE_STORES_BIND opens them to other hosts. Files are mounted one by one:
   # a missing source would otherwise become an empty directory.
   labape-openbao:
-    image: docker.io/openbao/openbao:2.7.1
+    image: docker.io/openbao/openbao:2.7.4
     profiles: [stores]
     command: server
     # always: it exits 0 when the host shuts down, and unless-stopped then left it down.

@@ -2,7 +2,7 @@
  "python": [
   {
    "name": "alembic",
-   "version": "1.20.0",
+   "version": "1.20.1",
    "license": "MIT",
    "summary": "A database migration tool for SQLAlchemy.",
    "home": "",
@@ -16,7 +16,7 @@
   },
   {
    "name": "annotated-doc",
-   "version": "0.0.5",
+   "version": "0.0.7",
    "license": "MIT",
    "summary": "Document parameters, class attributes, return types, and variables inline, with Annotated.",
    "home": "",
@@ -34,7 +34,7 @@
   },
   {
    "name": "ansible-core",
-   "version": "2.21.4",
+   "version": "2.22.1",
    "license": "GPL-3.0-or-later",
    "summary": "Radically simple IT automation",
    "home": "",
@@ -49,7 +49,7 @@
   },
   {
    "name": "anyio",
-   "version": "4.15.1",
+   "version": "4.16.0",
    "license": "MIT",
    "summary": "High-level concurrency and networking framework on top of asyncio or Trio",
    "home": "",
@@ -62,7 +62,7 @@
   },
   {
    "name": "Authlib",
-   "version": "1.9.1",
+   "version": "1.9.12",
    "license": "BSD-3-Clause",
    "summary": "The ultimate Python library in building OAuth and OpenID Connect servers and clients.",
    "home": "",
@@ -74,7 +74,7 @@
   },
   {
    "name": "certifi",
-   "version": "2026.7.22",
+   "version": "2026.11.20",
    "license": "MPL-2.0",
    "summary": "Python package for providing Mozilla's CA Bundle.",
    "home": "https://github.com/certifi/python-certifi",
@@ -103,7 +103,7 @@
   },
   {
    "name": "charset-normalizer",
-   "version": "3.5.2",
+   "version": "3.5.3",
    "license": "MIT",
    "summary": "The Real First Universal Charset Detector. Open, modern and actively maintained alternative to Chardet.",
    "home": "",
@@ -112,7 +112,7 @@
   },
   {
    "name": "click",
-   "version": "8.5.0",
+   "version": "8.5.1",
    "license": "BSD-3-Clause",
    "summary": "Composable command line interface toolkit",
    "home": "",
@@ -121,26 +121,28 @@
   },
   {
    "name": "cryptography",
-   "version": "50.0.2",
+   "version": "51.0.1",
    "license": "Apache-2.0 OR BSD-3-Clause",
    "summary": "cryptography is a package which provides cryptographic recipes and primitives to Python developers.",
    "home": "",
    "requires": [
     "cffi>=2.0.0",
+    "cffi>=2.1.1",
     "typing-extensions>=4.13.2"
    ],
    "origin": "pip"
   },
   {
    "name": "fastapi",
-   "version": "0.143.2",
+   "version": "0.168.3",
    "license": "MIT",
    "summary": "FastAPI framework, high performance, easy to learn, fast to code, ready for production",
    "home": "",
    "requires": [
-    "starlette>=0.46.0",
+    "starlette>=1.6.0",
+    "anyio>=4.1.0",
     "pydantic>=2.9.0",
-    "typing-extensions>=4.8.0",
+    "typing-extensions>=4.13.0",
     "typing-inspection>=0.4.2",
     "annotated-doc>=0.0.2",
     "opentelemetry-api>=1.44.0"
@@ -179,7 +181,7 @@
   },
   {
    "name": "httpx",
-   "version": "0.28.1",
+   "version": "0.29.0",
    "license": "BSD-3-Clause",
    "summary": "The next generation HTTP client.",
    "home": "",
@@ -193,7 +195,7 @@
   },
   {
    "name": "idna",
-   "version": "3.20",
+   "version": "3.22",
    "license": "BSD-3-Clause",
    "summary": "Internationalized Domain Names in Applications (IDNA)",
    "home": "",
@@ -222,7 +224,7 @@
   },
   {
    "name": "joserfc",
-   "version": "1.7.5",
+   "version": "1.8.0",
    "license": "BSD-3-Clause",
    "summary": "The ultimate Python library for JOSE RFCs, including JWS, JWE, JWK, JWA, JWT",
    "home": "",
@@ -233,7 +235,7 @@
   },
   {
    "name": "labape",
-   "version": "0.8.5",
+   "version": "0.8.6",
    "license": "AGPL-3.0-only",
    "summary": "LABaPe web application: UI, REST API and job runner for lab environments",
    "home": "",
@@ -284,7 +286,7 @@
   },
   {
    "name": "opentelemetry-api",
-   "version": "1.45.1",
+   "version": "1.46.2",
    "license": "Apache-2.0",
    "summary": "OpenTelemetry Python API",
    "home": "",
@@ -295,7 +297,7 @@
   },
   {
    "name": "packaging",
-   "version": "26.3",
+   "version": "26.4",
    "license": "Apache-2.0 OR BSD-2-Clause",
    "summary": "Core utilities for Python packages",
    "home": "",
@@ -313,7 +315,7 @@
   },
   {
    "name": "psycopg",
-   "version": "3.3.6",
+   "version": "3.3.10",
    "license": "LGPL-3.0-only",
    "summary": "PostgreSQL database adapter for Python",
    "home": "",
@@ -325,7 +327,7 @@
   },
   {
    "name": "psycopg-binary",
-   "version": "3.3.6",
+   "version": "3.3.10",
    "license": "LGPL-3.0-only",
    "summary": "PostgreSQL database adapter for Python -- C optimisation distribution",
    "home": "",
@@ -334,7 +336,7 @@
   },
   {
    "name": "pycparser",
-   "version": "3.11",
+   "version": "3.12",
    "license": "BSD-3-Clause",
    "summary": "C parser in Python",
    "home": "",
@@ -343,13 +345,13 @@
   },
   {
    "name": "pydantic",
-   "version": "2.14.1",
+   "version": "2.14.4",
    "license": "MIT",
    "summary": "Data validation using Python type hints",
    "home": "",
    "requires": [
     "annotated-types>=0.6.0",
-    "pydantic-core==2.50.1",
+    "pydantic-core==2.50.5",
     "typing-extensions>=4.16.0",
     "typing-inspection>=0.4.4"
    ],
@@ -357,7 +359,7 @@
   },
   {
    "name": "pydantic-settings",
-   "version": "2.16.0",
+   "version": "2.16.4",
    "license": "MIT",
    "summary": "Settings management using Pydantic",
    "home": "",
@@ -371,7 +373,7 @@
   },
   {
    "name": "pydantic_core",
-   "version": "2.50.1",
+   "version": "2.50.5",
    "license": "MIT",
    "summary": "Core functionality for Pydantic validation and serialization",
    "home": "https://github.com/pydantic/pydantic",
@@ -391,7 +393,7 @@
   },
   {
    "name": "pyspnego",
-   "version": "0.12.4",
+   "version": "0.13.0",
    "license": "MIT",
    "summary": "Windows Negotiate Authentication Client and Server",
    "home": "",
@@ -412,7 +414,7 @@
   },
   {
    "name": "python-multipart",
-   "version": "0.0.32",
+   "version": "0.0.37",
    "license": "Apache-2.0",
    "summary": "A streaming multipart parser for Python",
    "home": "",
@@ -434,7 +436,7 @@
   },
   {
    "name": "PyYAML",
-   "version": "6.0.3",
+   "version": "6.0.5",
    "license": "MIT",
    "summary": "YAML parser and emitter for Python",
    "home": "https://pyyaml.org/",
@@ -479,7 +481,7 @@
   },
   {
    "name": "SQLAlchemy",
-   "version": "2.1.4",
+   "version": "2.1.10",
    "license": "MIT",
    "summary": "Database Abstraction Library",
    "home": "",
@@ -490,7 +492,7 @@
   },
   {
    "name": "starlette",
-   "version": "1.8.0",
+   "version": "1.11.0",
    "license": "BSD-3-Clause",
    "summary": "The little ASGI library that shines.",
    "home": "",
@@ -502,7 +504,7 @@
   },
   {
    "name": "typing-inspection",
-   "version": "0.4.4",
+   "version": "0.4.5",
    "license": "MIT",
    "summary": "Runtime typing introspection tools",
    "home": "",
@@ -522,7 +524,7 @@
   },
   {
    "name": "urllib3",
-   "version": "2.8.0",
+   "version": "2.8.1",
    "license": "MIT",
    "summary": "HTTP library with thread-safe connection pooling, file post, and more.",
    "home": "",
@@ -531,20 +533,19 @@
   },
   {
    "name": "uvicorn",
-   "version": "0.54.0",
+   "version": "0.58.0",
    "license": "BSD-3-Clause",
    "summary": "The lightning-fast ASGI server.",
    "home": "",
    "requires": [
     "click>=7.0",
-    "h11>=0.8",
-    "typing-extensions>=4.0"
+    "h11>=0.8"
    ],
    "origin": "pip"
   },
   {
    "name": "uvloop",
-   "version": "0.23.0",
+   "version": "0.24.0",
    "license": "MIT License",
    "summary": "Fast implementation of asyncio event loop on top of libuv",
    "home": "",
@@ -564,7 +565,7 @@
   },
   {
    "name": "websockets",
-   "version": "17.2",
+   "version": "17.4",
    "license": "BSD-3-Clause",
    "summary": "An implementation of the WebSocket Protocol (RFC 6455 & 7692)",
    "home": "",
@@ -573,7 +574,7 @@
   },
   {
    "name": "xmltodict",
-   "version": "1.0.4",
+   "version": "1.1.1",
    "license": "MIT",
    "summary": "Makes working with XML feel like you are working with JSON",
    "home": "",
@@ -603,7 +604,7 @@
  "os": "Debian GNU/Linux 13 (trixie)",
  "dpkg_total": 267,
  "tools": {
-  "OpenTofu": "1.12.6",
+  "OpenTofu": "1.12.14",
   "Packer": "1.16.1",
   "step CLI": "0.30.2"
  },
@@ -624,18 +625,19 @@
   "hashicorp/qemu": "1.1.8"
  },
  "images": {
-  "axllent/mailpit:v1.31.5": "sha256:94f6b70c1436defae6799d9ac7ff0eeff9540465b842026d5cdb018f1c0234ea",
-  "caddy:2.11.7": "sha256:36c24ad91a7ff7bc4c87fe22bfa8df3c4b18da0773d73fc12ee2c52b98c0bb7e",
+  "axllent/mailpit:v1.35.1": "sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721",
+  "caddy:2.11.9": "sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7",
   "code.forgejo.org/forgejo/runner:12.13.3": "sha256:89b58bbed7d829a0a9f50044440c6d7139df656fdb0e47767c1d7b46e48da3ac",
   "codeberg.org/forgejo/forgejo:15.0.13-rootless": "sha256:cbc61d715e12a8306ec1d97f9a518ac030a620abceef8f1f41c035f7444cfa15",
   "cyberark/conjur:1.27.0": "sha256:6f1af820eea9c4edd3506c7d2a61ec3097daf65196d37578b7624a9eda3f15f4",
-  "ghcr.io/goauthentik/server:2026.8.3": "sha256:ab9b4e8cc4ab3f8d1198d2db6aeea66bafea1963b3f2843589e0d163f97d9849",
+  "ghcr.io/goauthentik/server:2026.8.7": "sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7",
   "guacamole/guacd:1.6.0": "sha256:8974eaa9ba32f713daf311e7cc8cd7e4cdfba1edea39eed75524e78ef4b08f4f",
   "nginx:1.28-alpine": "sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236",
-  "openbao/openbao:2.7.1": "sha256:6d2b93856e3fcf7b18ad855a0b51eaba474dc8b79cf554379ea32034797d2acf",
-  "postgres:16-alpine": "sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea",
+  "openbao/openbao:2.7.4": "sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908",
+  "postgres:16-alpine": "sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93",
   "postgres:17.11-alpine": "sha256:e5d2edd28b1f8d40a0a6c0c9cdc545b19b56a0d5d88f94bc11a97d970d4700d0",
-  "smallstep/step-ca:0.30.2": "sha256:a2b17872915c193259b75a5474c398326f41bd199f0842093e52cf4182bc8270"
+  "smallstep/step-ca:0.30.2": "sha256:a2b17872915c193259b75a5474c398326f41bd199f0842093e52cf4182bc8270",
+  "stalwartlabs/stalwart:v1.3.1": "sha256:da0483a0799aee8ceba5233e85c89ca7aff26ad07c4b14aeab4c56a2e37d402a"
  },
  "syslog_image": {
   "packages": [
@@ -647,7 +649,7 @@
   ],
   "dpkg_total": 116
  },
- "image_version": "v0.8.5-16-gb0786c3",
- "captured": "2026-12-16",
- "captured_from": "the lab stack's worker container (labape:local, built as v0.8.5-16-gb0786c3) and the images it runs"
+ "image_version": "v0.8.6-42-gde67da1-dirty",
+ "captured": "2026-12-20",
+ "captured_from": "the lab stack's worker container (labape:local, built as v0.8.6-42-gde67da1-dirty) and the images it runs"
 }

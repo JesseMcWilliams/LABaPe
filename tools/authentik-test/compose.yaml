@@ -11,7 +11,7 @@ x-logging: &logging
     syslog-format: rfc5424micro        # carries the host name (the default format leaves it out)
 
 x-authentik: &authentik
-  image: ghcr.io/goauthentik/server:${AUTHENTIK_TAG:-2026.8.3}
+  image: ghcr.io/goauthentik/server:${AUTHENTIK_TAG:-2026.8.7}
   restart: unless-stopped
   logging: *logging
   env_file: .env
