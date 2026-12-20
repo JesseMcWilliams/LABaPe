@@ -387,6 +387,7 @@ services:
       # Authentik on this host (tools/authentik-test), served on 9445 with the web interface's
       # certificate (design §47); the browser and linked stacks sign in there.
       LABAPE_FORGEJO_HOSTNAME: ${LABAPE_FORGEJO_HOSTNAME:-git.${LABAPE_HOSTNAME}}
+      LABAPE_MAILBOX_HOSTNAME: ${LABAPE_MAILBOX_HOSTNAME:-mail.invalid}
       LABAPE_AUTHENTIK_UPSTREAM: ${LABAPE_AUTHENTIK_UPSTREAM:-host.docker.internal:9000}
     extra_hosts: ["host.docker.internal:host-gateway"]
     ports:

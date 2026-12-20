@@ -33,7 +33,8 @@ names() {    # the main name first, then the others, each once
   local main alt; main="$(envget LABAPE_HOSTNAME)"; alt="$(envget LABAPE_ALT_NAMES)"
   [ -n "$main" ] || die "LABAPE_HOSTNAME isn't set in $C/.env"
   local fj; fj="$(envget LABAPE_FORGEJO_HOSTNAME)"      # Forgejo's name (design §85) rides in the certificate too
-  { echo "$main"; tr ',' '\n' <<<"$alt"; echo "$fj"; cat "$HERE/sites.d/extra-names.txt" 2>/dev/null || true; } | tr -d ' ' | awk 'NF && !seen[tolower($0)]++'
+  local mb; mb="$(envget LABAPE_MAILBOX_HOSTNAME)"       # the mailbox server's name (design §95): its browser page redirects
+  { echo "$main"; tr ',' '\n' <<<"$alt"; echo "$fj"; echo "$mb"; cat "$HERE/sites.d/extra-names.txt" 2>/dev/null || true; } | tr -d ' ' | awk 'NF && !seen[tolower($0)]++'
 }
 san_of() { local san="" n; while read -r n; do if [[ "$n" =~ ^[0-9.]+$|: ]]; then san+="IP:$n,"; else san+="DNS:$n,"; fi; done; echo "${san%,}"; }
 

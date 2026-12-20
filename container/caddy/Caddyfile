@@ -28,6 +28,12 @@ import /etc/caddy/sites.d/*.caddy
 	}
 }
 
+# The mailbox server's name (design §95) has no web page: a browser sent there lands on the My mailbox page.
+{$LABAPE_MAILBOX_HOSTNAME:mail.invalid} {
+	tls {$LABAPE_TLS:internal}
+	redir https://{$LABAPE_HOSTNAME}/mailbox 302
+}
+
 {$LABAPE_HOSTNAME} {
 	tls {$LABAPE_TLS:internal}
 	encode gzip

@@ -408,12 +408,29 @@ if [ "$ACTION" = dns ]; then
   exit 0
 fi
 
+mailbox_web_name() {   # mailbox_web_name NAME: .env, the web certificate and Caddy follow the mailbox server's name
+  local n="$1"
+  [[ "$n" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]] || return 1
+  if grep -q '^LABAPE_MAILBOX_HOSTNAME=' "$C/.env"; then sed -i "s|^LABAPE_MAILBOX_HOSTNAME=.*|LABAPE_MAILBOX_HOSTNAME=$n|" "$C/.env"; else echo "LABAPE_MAILBOX_HOSTNAME=$n" >> "$C/.env"; fi
+  if grep -q '^LABAPE_CADDYFILE=Caddyfile.names' "$C/.env"; then bash "$C/caddy/web-tls.sh" renew >/dev/null 2>&1 || return 1; fi
+  (cd "$C" && "${COMPOSE[@]}" up -d caddy >/dev/null 2>&1)
+}
+
 if [ "$ACTION" = mailbox ]; then
   # Admin -> Mail -> Mailboxes (design §95): start or stop the mailbox server (compose profile mailbox). The ports are
   # published on LABAPE_MAILBOX_BIND in .env (the request's `address`; kept when none is given). LABaPe bootstraps the server
   # itself over JMAP once it answers; the one-off recovery password it needs is the file update/mailbox/recovery.env.
   case "$TARGET" in
+    name)
+      # The server's name was changed or first set (Admin -> Mail): its browser page redirects to My mailbox. The name goes
+      # into .env, the web certificate gets it, and Caddy is recreated to read it.
+      mbname="$(field "$U/processing.json" hostname)"
+      status running applying "Mailboxes: the web address $mbname"
+      if mailbox_web_name "$mbname"; then status succeeded done "Mailboxes: $mbname now opens the My mailbox page"
+      else status failed applying "Mailboxes: the web address for $mbname wasn't set up (see the agent's log)"; fi ;;
     enable|restart)
+      mbname="$(field "$U/processing.json" hostname)"
+      [ -z "$mbname" ] || mailbox_web_name "$mbname" || true
       addr="$(field "$U/processing.json" address)"
       if [[ "$addr" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
         if grep -q '^LABAPE_MAILBOX_BIND=' "$C/.env"; then sed -i "s|^LABAPE_MAILBOX_BIND=.*|LABAPE_MAILBOX_BIND=$addr|" "$C/.env"; else echo "LABAPE_MAILBOX_BIND=$addr" >> "$C/.env"; fi

@@ -184,7 +184,7 @@ def admin_login(db: Session, c: dict | None = None) -> Jmap:
 # --- agent ----------------------------------------------------------------------------------
 
 def queue(op: str, actor: str, **extra) -> dict:
-    if op not in ("enable", "disable", "restart"):
+    if op not in ("enable", "disable", "restart", "name"):
         raise MailboxError(f"unknown operation {op!r}")
     if not update.agent_installed():
         raise MailboxError("the update agent isn't installed on this host: run `docker compose --profile mailbox up -d labape-mailbox` in container/")
@@ -222,7 +222,7 @@ def enable(db: Session, actor: str, hostname: str = "", bind: str = "") -> dict:
         raise MailboxError("the address to listen on must be an IPv4 address")
     if not c["bootstrapped"]:
         _write_recovery()
-    req = queue("enable", actor, **({"address": bind} if bind else {}))
+    req = queue("enable", actor, hostname=name, **({"address": bind} if bind else {}))
     save(db, {**c, "enabled": True, "hostname": name, "bind": bind or c["bind"]})
     return req
 
@@ -481,7 +481,7 @@ def _drop_stale_certificates(j: Jmap, names: set[str]) -> None:
         j.set("x:Certificate", destroy=stale)
 
 
-def set_hostname(db: Session, name: str) -> str:
+def set_hostname(db: Session, name: str, actor: str = "system") -> str:
     """Change the name mail clients use (Admin -> Mail): the next pass issues a certificate for it and drops the old one.
     The name has to resolve to this stack in DNS (Admin -> DNS can do that)."""
     name = check_hostname(name)
@@ -490,6 +490,10 @@ def set_hostname(db: Session, name: str) -> str:
         raise MailboxError("set the mail server up first; its name is chosen there")
     if name != c["hostname"]:
         save(db, {**c, "hostname": name})
+    try:                       # the web address (a redirect to My mailbox) follows; the mail itself doesn't wait for it
+        queue("name", actor, hostname=name)
+    except MailboxError as exc:
+        log.warning("the web address for the mail server's name wasn't queued: %s", exc)
     return name
 
 
@@ -596,7 +600,7 @@ def sync(db: Session) -> dict:
         c = config(db)
         if not c.get("restarted"):
             # Stalwart leaves its bootstrap mode (and opens the mail ports) only after a restart.
-            queue("restart", "system")
+            queue("restart", "system", hostname=c["hostname"])
             save(db, {**c, "restarted": True})
             _set_status(db, ok=False, note="restarting the mail server after its first set-up")
             return {"ok": False, "error": "restarting"}
