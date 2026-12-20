@@ -17,7 +17,7 @@ RUN npm run build
 # --- runtime -------------------------------------------------------------
 FROM debian:trixie-slim
 
-ARG TOFU_VERSION=1.12.6
+ARG TOFU_VERSION=1.12.14
 ARG PACKER_VERSION=1.16.1
 
 ENV DEBIAN_FRONTEND=noninteractive \

@@ -10,7 +10,7 @@
 | | |
 |---|---|
 | Version | LABaPe 0.8.6 (`app/pyproject.toml`, `web/package.json`) |
-| Captured | 2026-12-16, from the lab stack's worker container (labape:local, built as v0.8.5-16-gb0786c3) and the images it runs. A release captures it from a clean `main` (`tools/helpers/release.sh`) |
+| Captured | 2026-12-20, from the lab stack's worker container (labape:local, built as v0.8.6-42-gde67da1-dirty) and the images it runs. A release captures it from a clean `main` (`tools/helpers/release.sh`) |
 | Python | **Locked**: `container/requirements.txt` pins every package the image installs, with hashes (`tools/helpers/lock-python.sh`; `app/pyproject.toml` declares only lower bounds). The "installed" versions below are what the lab image has; 52 packages (3 from Debian, 49 from pip) |
 | Web (npm) | `web/package-lock.json`: 177 packages, every version and integrity hash (110 are bundled into the UI, 67 are build tooling only; the image carries just the built files) |
 | Images, tools | Pins from `container/Dockerfile`, `container/compose.yaml` and `tools/authentik-test/compose.yaml`; image digests as pulled on the lab |
@@ -44,23 +44,23 @@ Direct dependencies, as declared in `app/pyproject.toml`, and the two the image 
 
 | Package | Declared | Locked | In the lab image | License | What it is for |
 |---|---|---|---|---|---|
-| fastapi | >=0.115 | 0.168.3 | 0.143.2 | MIT | The web API framework (routes, validation, dependency injection). |
-| uvicorn | >=0.30 | 0.58.0 | 0.54.0 | BSD-3-Clause | The ASGI server that runs the API; the [standard] extra adds httptools, uvloop, watchfiles, websockets and python-dotenv. |
-| SQLAlchemy | >=2.0 | 2.1.10 | 2.1.4 | MIT | Database access (ORM) for LABaPe's own tables; PostgreSQL in the stack, SQLite in tests. |
-| psycopg | >=3.2 | 3.3.10 | 3.3.6 | LGPL-3.0-only | PostgreSQL driver (psycopg 3, with the compiled binary). |
-| Authlib | >=1.3 | 1.9.12 | 1.9.1 | BSD-3-Clause | OpenID Connect client: sign-in through Authentik (and linked stacks). |
-| httpx | >=0.27 | 0.29.0 | 0.28.1 | BSD-3-Clause | HTTP client for Authentik, linked stacks, OpenBao, Conjur, downloads and the remote-update checks. |
+| fastapi | >=0.115 | 0.168.3 | 0.168.3 | MIT | The web API framework (routes, validation, dependency injection). |
+| uvicorn | >=0.30 | 0.58.0 | 0.58.0 | BSD-3-Clause | The ASGI server that runs the API; the [standard] extra adds httptools, uvloop, watchfiles, websockets and python-dotenv. |
+| SQLAlchemy | >=2.0 | 2.1.10 | 2.1.10 | MIT | Database access (ORM) for LABaPe's own tables; PostgreSQL in the stack, SQLite in tests. |
+| psycopg | >=3.2 | 3.3.10 | 3.3.10 | LGPL-3.0-only | PostgreSQL driver (psycopg 3, with the compiled binary). |
+| Authlib | >=1.3 | 1.9.12 | 1.9.12 | BSD-3-Clause | OpenID Connect client: sign-in through Authentik (and linked stacks). |
+| httpx | >=0.27 | 0.29.0 | 0.29.0 | BSD-3-Clause | HTTP client for Authentik, linked stacks, OpenBao, Conjur, downloads and the remote-update checks. |
 | itsdangerous | >=2.2 | 2.2.0 | 2.2.0 | BSD License | Signing, used by Starlette's session cookies. |
-| pydantic-settings | >=2.4 | 2.16.4 | 2.16.0 | MIT | Reads LABaPe's configuration from the environment. |
-| cryptography | >=43 | 51.0.1 | 50.0.2 | Apache-2.0 OR BSD-3-Clause | Fernet encryption of stored secrets, the platform CA's key handling and TLS helpers. |
-| PyYAML | >=6.0 | 6.0.5 | 6.0.3 | MIT | Reads and writes the YAML LABaPe feeds to Ansible and OpenTofu. |
-| python-multipart | >=0.0.9 | 0.0.37 | 0.0.32 | Apache-2.0 | Parses file and form uploads. |
-| alembic | >=1.13 | 1.20.1 | 1.20.0 | MIT | Database migrations (the schema upgrades itself at start). |
-| ansible-core | ==2.22.1 | 2.22.1 | 2.21.4 | GPL-3.0-or-later | Runs the playbooks that configure VMs (the engine). |
+| pydantic-settings | >=2.4 | 2.16.4 | 2.16.4 | MIT | Reads LABaPe's configuration from the environment. |
+| cryptography | >=43 | 51.0.1 | 51.0.1 | Apache-2.0 OR BSD-3-Clause | Fernet encryption of stored secrets, the platform CA's key handling and TLS helpers. |
+| PyYAML | >=6.0 | 6.0.5 | 6.0.5 | MIT | Reads and writes the YAML LABaPe feeds to Ansible and OpenTofu. |
+| python-multipart | >=0.0.9 | 0.0.37 | 0.0.37 | Apache-2.0 | Parses file and form uploads. |
+| alembic | >=1.13 | 1.20.1 | 1.20.1 | MIT | Database migrations (the schema upgrades itself at start). |
+| ansible-core | ==2.22.1 | 2.22.1 | 2.22.1 | GPL-3.0-or-later | Runs the playbooks that configure VMs (the engine). |
 | pywinrm | (none) | 0.5.0 | 0.5.0 | MIT License | Lets Ansible manage Windows over WinRM. |
 
 
-The lab image predates the lock for: Authlib 1.9.1 (lock: 1.9.12), PyYAML 6.0.3 (lock: 6.0.5), SQLAlchemy 2.1.4 (lock: 2.1.10), alembic 1.20.0 (lock: 1.20.1), annotated-doc 0.0.5 (lock: 0.0.7), ansible-core 2.21.4 (lock: 2.22.1), anyio 4.15.1 (lock: 4.16.0), certifi 2026.7.22 (lock: 2026.11.20), charset-normalizer 3.5.2 (lock: 3.5.3), click 8.5.0 (lock: 8.5.1), cryptography 50.0.2 (lock: 51.0.1), fastapi 0.143.2 (lock: 0.168.3), httpx 0.28.1 (lock: 0.29.0), idna 3.20 (lock: 3.22), joserfc 1.7.5 (lock: 1.8.0), opentelemetry-api 1.45.1 (lock: 1.46.2), packaging 26.3 (lock: 26.4), psycopg 3.3.6 (lock: 3.3.10), psycopg-binary 3.3.6 (lock: 3.3.10), pycparser 3.11 (lock: 3.12), pydantic 2.14.1 (lock: 2.14.4), pydantic-settings 2.16.0 (lock: 2.16.4), pydantic_core 2.50.1 (lock: 2.50.5), pyspnego 0.12.4 (lock: 0.13.0), python-multipart 0.0.32 (lock: 0.0.37), starlette 1.8.0 (lock: 1.11.0), typing-inspection 0.4.4 (lock: 0.4.5), urllib3 2.8.0 (lock: 2.8.1), uvicorn 0.54.0 (lock: 0.58.0), uvloop 0.23.0 (lock: 0.24.0), websockets 17.2 (lock: 17.4), xmltodict 1.0.4 (lock: 1.1.1). A rebuild installs the locked versions.
+The lab image has exactly the locked versions.
 Outside the lock (Debian packages the venv sees, not LABaPe's dependencies): PyGObject, chardet, libvirt-python, pip.
 
 
@@ -71,58 +71,58 @@ All installed packages, direct and transitive (`origin`: **pip** = installed by 
 
 | Package | Version | License | Origin | Summary |
 |---|---|---|---|---|
-| alembic | 1.20.0 | MIT | pip | A database migration tool for SQLAlchemy. |
-| annotated-doc | 0.0.5 | MIT | pip | Document parameters, class attributes, return types, and variables inline, with Annotated. |
+| alembic | 1.20.1 | MIT | pip | A database migration tool for SQLAlchemy. |
+| annotated-doc | 0.0.7 | MIT | pip | Document parameters, class attributes, return types, and variables inline, with Annotated. |
 | annotated-types | 0.8.0 | MIT | pip | Reusable constraint types to use with typing.Annotated |
-| ansible-core | 2.21.4 | GPL-3.0-or-later | pip | Radically simple IT automation |
-| anyio | 4.15.1 | MIT | pip | High-level concurrency and networking framework on top of asyncio or Trio |
-| Authlib | 1.9.1 | BSD-3-Clause | pip | The ultimate Python library in building OAuth and OpenID Connect servers and clients. |
-| certifi | 2026.7.22 | MPL-2.0 | pip | Python package for providing Mozilla's CA Bundle. |
+| ansible-core | 2.22.1 | GPL-3.0-or-later | pip | Radically simple IT automation |
+| anyio | 4.16.0 | MIT | pip | High-level concurrency and networking framework on top of asyncio or Trio |
+| Authlib | 1.9.12 | BSD-3-Clause | pip | The ultimate Python library in building OAuth and OpenID Connect servers and clients. |
+| certifi | 2026.11.20 | MPL-2.0 | pip | Python package for providing Mozilla's CA Bundle. |
 | cffi | 2.1.1 | MIT-0 | pip | Foreign Function Interface for Python calling C code. |
 | chardet | 5.2.0 | LGPL | deb | Universal encoding detector for Python 3 |
-| charset-normalizer | 3.5.2 | MIT | pip | The Real First Universal Charset Detector. Open, modern and actively maintained alternative to Chardet. |
-| click | 8.5.0 | BSD-3-Clause | pip | Composable command line interface toolkit |
-| cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause | pip | cryptography is a package which provides cryptographic recipes and primitives to Python developers. |
-| fastapi | 0.143.2 | MIT | pip | FastAPI framework, high performance, easy to learn, fast to code, ready for production |
+| charset-normalizer | 3.5.3 | MIT | pip | The Real First Universal Charset Detector. Open, modern and actively maintained alternative to Chardet. |
+| click | 8.5.1 | BSD-3-Clause | pip | Composable command line interface toolkit |
+| cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause | pip | cryptography is a package which provides cryptographic recipes and primitives to Python developers. |
+| fastapi | 0.168.3 | MIT | pip | FastAPI framework, high performance, easy to learn, fast to code, ready for production |
 | h11 | 0.16.0 | MIT | pip | A pure-Python, bring-your-own-I/O implementation of HTTP/1.1 |
 | httpcore | 1.0.9 | BSD-3-Clause | pip | A minimal low-level HTTP client. |
 | httptools | 0.9.0 | MIT | pip | A collection of framework independent HTTP protocol utils. |
-| httpx | 0.28.1 | BSD-3-Clause | pip | The next generation HTTP client. |
-| idna | 3.20 | BSD-3-Clause | pip | Internationalized Domain Names in Applications (IDNA) |
+| httpx | 0.29.0 | BSD-3-Clause | pip | The next generation HTTP client. |
+| idna | 3.22 | BSD-3-Clause | pip | Internationalized Domain Names in Applications (IDNA) |
 | itsdangerous | 2.2.0 | BSD License | pip | Safely pass data to untrusted environments and back. |
 | Jinja2 | 3.1.6 | BSD License | pip | A very fast and expressive template engine. |
-| joserfc | 1.7.5 | BSD-3-Clause | pip | The ultimate Python library for JOSE RFCs, including JWS, JWE, JWK, JWA, JWT |
+| joserfc | 1.8.0 | BSD-3-Clause | pip | The ultimate Python library for JOSE RFCs, including JWS, JWE, JWK, JWA, JWT |
 | libvirt-python | 11.3.0 | GNU Lesser General Public License v2 or later (LGPLv2+) | deb | The libvirt virtualization API python binding |
 | Mako | 1.4.3 | MIT | pip | A super-fast templating language that borrows the best ideas from the existing templating languages. |
 | MarkupSafe | 3.0.4 | BSD-3-Clause | pip | Safely add untrusted strings to HTML/XML markup. |
-| opentelemetry-api | 1.45.1 | Apache-2.0 | pip | OpenTelemetry Python API |
-| packaging | 26.3 | Apache-2.0 OR BSD-2-Clause | pip | Core utilities for Python packages |
+| opentelemetry-api | 1.46.2 | Apache-2.0 | pip | OpenTelemetry Python API |
+| packaging | 26.4 | Apache-2.0 OR BSD-2-Clause | pip | Core utilities for Python packages |
 | pip | 25.1.1 | MIT | pip | The PyPA recommended tool for installing Python packages. |
-| psycopg | 3.3.6 | LGPL-3.0-only | pip | PostgreSQL database adapter for Python |
-| psycopg-binary | 3.3.6 | LGPL-3.0-only | pip | PostgreSQL database adapter for Python -- C optimisation distribution |
-| pycparser | 3.11 | BSD-3-Clause | pip | C parser in Python |
-| pydantic | 2.14.1 | MIT | pip | Data validation using Python type hints |
-| pydantic_core | 2.50.1 | MIT | pip | Core functionality for Pydantic validation and serialization |
-| pydantic-settings | 2.16.0 | MIT | pip | Settings management using Pydantic |
+| psycopg | 3.3.10 | LGPL-3.0-only | pip | PostgreSQL database adapter for Python |
+| psycopg-binary | 3.3.10 | LGPL-3.0-only | pip | PostgreSQL database adapter for Python -- C optimisation distribution |
+| pycparser | 3.12 | BSD-3-Clause | pip | C parser in Python |
+| pydantic | 2.14.4 | MIT | pip | Data validation using Python type hints |
+| pydantic_core | 2.50.5 | MIT | pip | Core functionality for Pydantic validation and serialization |
+| pydantic-settings | 2.16.4 | MIT | pip | Settings management using Pydantic |
 | PyGObject | 3.50.0 | GNU LGPL | deb | Python bindings for GObject Introspection |
-| pyspnego | 0.12.4 | MIT | pip | Windows Negotiate Authentication Client and Server |
+| pyspnego | 0.13.0 | MIT | pip | Windows Negotiate Authentication Client and Server |
 | python-dotenv | 1.2.4 | BSD-3-Clause | pip | Read key-value pairs from a .env file and set them as environment variables |
-| python-multipart | 0.0.32 | Apache-2.0 | pip | A streaming multipart parser for Python |
+| python-multipart | 0.0.37 | Apache-2.0 | pip | A streaming multipart parser for Python |
 | pywinrm | 0.5.0 | MIT License | pip | Python library for Windows Remote Management |
-| PyYAML | 6.0.3 | MIT | pip | YAML parser and emitter for Python |
+| PyYAML | 6.0.5 | MIT | pip | YAML parser and emitter for Python |
 | requests | 2.34.2 | Apache-2.0 | pip | Python HTTP for Humans. |
 | requests_ntlm | 1.3.0 | ISC | pip | This package allows for HTTP NTLM authentication using the requests library. |
 | resolvelib | 1.2.1 | ISC License | pip | Resolve abstract dependencies into concrete ones |
-| SQLAlchemy | 2.1.4 | MIT | pip | Database Abstraction Library |
-| starlette | 1.8.0 | BSD-3-Clause | pip | The little ASGI library that shines. |
+| SQLAlchemy | 2.1.10 | MIT | pip | Database Abstraction Library |
+| starlette | 1.11.0 | BSD-3-Clause | pip | The little ASGI library that shines. |
 | typing_extensions | 4.16.0 | PSF-2.0 | pip | Backported and Experimental Type Hints for Python 3.9+ |
-| typing-inspection | 0.4.4 | MIT | pip | Runtime typing introspection tools |
-| urllib3 | 2.8.0 | MIT | pip | HTTP library with thread-safe connection pooling, file post, and more. |
-| uvicorn | 0.54.0 | BSD-3-Clause | pip | The lightning-fast ASGI server. |
-| uvloop | 0.23.0 | MIT License | pip | Fast implementation of asyncio event loop on top of libuv |
+| typing-inspection | 0.4.5 | MIT | pip | Runtime typing introspection tools |
+| urllib3 | 2.8.1 | MIT | pip | HTTP library with thread-safe connection pooling, file post, and more. |
+| uvicorn | 0.58.0 | BSD-3-Clause | pip | The lightning-fast ASGI server. |
+| uvloop | 0.24.0 | MIT License | pip | Fast implementation of asyncio event loop on top of libuv |
 | watchfiles | 1.3.0 | MIT | pip | Simple, modern and high performance file watching and code reload in python. |
-| websockets | 17.2 | BSD-3-Clause | pip | An implementation of the WebSocket Protocol (RFC 6455 & 7692) |
-| xmltodict | 1.0.4 | MIT | pip | Makes working with XML feel like you are working with JSON |
+| websockets | 17.4 | BSD-3-Clause | pip | An implementation of the WebSocket Protocol (RFC 6455 & 7692) |
+| xmltodict | 1.1.1 | MIT | pip | Makes working with XML feel like you are working with JSON |
 
 </details>
 
@@ -347,20 +347,20 @@ Licenses across all 177 locked packages: MIT 130, Apache-2.0 24, MPL-2.0 12, BSD
 |---|---|---|---|---|---|
 | `debian:trixie-slim` | (tag only) | Base of the LABaPe image (API, worker) and of the syslog image | Various (Debian) | container/Dockerfile, container/syslog/Dockerfile | Debian 13; tag only, rebuilt on each image build. |
 | `node:22-bookworm-slim` | (tag only) | Builds the web UI; not in the final image | MIT (Node.js); various (Debian) | container/Dockerfile | Build stage only: the final image carries just the built files. |
-| `caddy:2.11.7` | sha256:36c24ad91a7ff7bc4c87fe22bfa8df3c4b18da0773d73fc12ee2c52b98c0bb7e | Reverse proxy and HTTPS for the web interface and Authentik | Apache-2.0 | container/compose.yaml |  |
+| `caddy:2.11.9` | sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7 | Reverse proxy and HTTPS for the web interface and Authentik | Apache-2.0 | container/compose.yaml |  |
 | `smallstep/step-ca:0.30.2` | sha256:a2b17872915c193259b75a5474c398326f41bd199f0842093e52cf4182bc8270 | The platform certificate authority | Apache-2.0 | container/compose.yaml |  |
 | `guacamole/guacd:1.6.0` | sha256:8974eaa9ba32f713daf311e7cc8cd7e4cdfba1edea39eed75524e78ef4b08f4f | Guacamole proxy daemon for browser RDP/SSH/VNC | Apache-2.0 | container/compose.yaml |  |
 | `postgres:17.11-alpine` | sha256:e5d2edd28b1f8d40a0a6c0c9cdc545b19b56a0d5d88f94bc11a97d970d4700d0 | LABaPe's database, the syslog collector's and Conjur's | PostgreSQL | container/compose.yaml | Three separate containers. |
-| `axllent/mailpit:v1.31.5` | sha256:94f6b70c1436defae6799d9ac7ff0eeff9540465b842026d5cdb018f1c0234ea | The stack's mail server: catches LABaPe's email, web page for admins at /mail/, optional forwarding | MIT | container/compose.yaml | Alpine-based; run through container/mailpit/supervise.sh, which restarts it when Admin → Mail changes its options. Not published on the host. |
-| `coredns/coredns:1.12.4` | (tag only) | The stack's internal DNS (optional, the dns profile) | Apache-2.0 | container/compose.yaml | Answers from a hosts file LABaPe writes; forwards the rest. |
-| `stalwartlabs/stalwart:v1.3.1` | (tag only) | The stack's mailbox server (optional, the mailbox profile) | AGPL-3.0-only | container/compose.yaml | IMAP/SMTP mailboxes for the internal domain; managed over JMAP (design §95). Enterprise-licensed features are not used. |
+| `axllent/mailpit:v1.35.1` | sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721 | The stack's mail server: catches LABaPe's email, web page for admins at /mail/, optional forwarding | MIT | container/compose.yaml | Alpine-based; run through container/mailpit/supervise.sh, which restarts it when Admin → Mail changes its options. Not published on the host. |
+| `coredns/coredns:1.15.0` | (tag only) | The stack's internal DNS (optional, the dns profile) | Apache-2.0 | container/compose.yaml | Answers from a hosts file LABaPe writes; forwards the rest. |
+| `stalwartlabs/stalwart:v1.3.1` | sha256:da0483a0799aee8ceba5233e85c89ca7aff26ad07c4b14aeab4c56a2e37d402a | The stack's mailbox server (optional, the mailbox profile) | AGPL-3.0-only | container/compose.yaml | IMAP/SMTP mailboxes for the internal domain; managed over JMAP (design §95). Enterprise-licensed features are not used. |
 | `code.forgejo.org/forgejo/runner:12.13.3` | sha256:89b58bbed7d829a0a9f50044440c6d7139df656fdb0e47767c1d7b46e48da3ac | Forgejo Actions runner (optional, the runner profile) | MIT | container/compose.yaml | Jobs run in its own container with no Docker socket. |
 | `codeberg.org/forgejo/forgejo:15.0.13-rootless` | sha256:cbc61d715e12a8306ec1d97f9a518ac030a620abceef8f1f41c035f7444cfa15 | Forgejo, git hosting for the stack (LTS release line) | GPL-3.0-or-later | container/compose.yaml | Runs as the service user; its database is in the stack's PostgreSQL. |
-| `openbao/openbao:2.7.1` | sha256:6d2b93856e3fcf7b18ad855a0b51eaba474dc8b79cf554379ea32034797d2acf | The secret store (platform secrets, environment secrets, VM sign-in) | MPL-2.0 | container/compose.yaml |  |
+| `openbao/openbao:2.7.4` | sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908 | The secret store (platform secrets, environment secrets, VM sign-in) | MPL-2.0 | container/compose.yaml |  |
 | `cyberark/conjur:1.27.0` | sha256:6f1af820eea9c4edd3506c7d2a61ec3097daf65196d37578b7624a9eda3f15f4 | Optional second secret store (Conjur Open Source) | LGPL-3.0 | container/compose.yaml | Optional (`LABAPE_CONJUR=no` leaves it out). |
 | `nginx:1.28-alpine` | sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236 | TLS front for Conjur | BSD-2-Clause | container/compose.yaml | Optional, with Conjur. |
-| `ghcr.io/goauthentik/server:2026.8.3` | sha256:ab9b4e8cc4ab3f8d1198d2db6aeea66bafea1963b3f2843589e0d163f97d9849 | Sign-in (OIDC) for the lab's test and single-host installs | MIT (Authentik's enterprise directory has its own license) | tools/authentik-test/compose.yaml | A separate stack beside LABaPe's; its server and worker use this image. |
-| `postgres:16-alpine` | sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea | Authentik's database | PostgreSQL | tools/authentik-test/compose.yaml |  |
+| `ghcr.io/goauthentik/server:2026.8.7` | sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7 | Sign-in (OIDC) for the lab's test and single-host installs | MIT (Authentik's enterprise directory has its own license) | tools/authentik-test/compose.yaml | A separate stack beside LABaPe's; its server and worker use this image. |
+| `postgres:16-alpine` | sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93 | Authentik's database | PostgreSQL | tools/authentik-test/compose.yaml |  |
 
 
 The two LABaPe images (`labape:local`, `labape-syslog:local`) are built from this repository by `docker compose build`.
@@ -371,10 +371,10 @@ Licenses of third-party images are the upstream projects', not checked against t
 
 | Tool | Version | What it does | License | How it gets there |
 |---|---|---|---|---|
-| OpenTofu | 1.12.6 | Creates the VMs (libvirt backend) | MPL-2.0 | Downloaded in the image build; SHA-256 checked (`TOFU_VERSION`). |
+| OpenTofu | 1.12.14 | Creates the VMs (libvirt backend) | MPL-2.0 | Downloaded in the image build; SHA-256 checked (`TOFU_VERSION`). |
 | Packer | 1.16.1 | Builds VM templates | BUSL-1.1 | Downloaded in the image build; SHA-256 checked (`PACKER_VERSION`). Business Source License: read its terms before offering LABaPe as a service. |
 | step CLI | 0.30.2 | Talks to the platform CA | Apache-2.0 | Downloaded in the image build; SHA-256 pinned for amd64 and arm64. |
-| ansible-core | 2.21.4 | Configures VMs | GPL-3.0-or-later | pip, from container/requirements.in (locked with hashes). |
+| ansible-core | 2.22.1 | Configures VMs | GPL-3.0-or-later | pip, from container/requirements.in (locked with hashes). |
 
 
 Ansible collections (`ansible-galaxy collection install`, pinned, three tries in the build):

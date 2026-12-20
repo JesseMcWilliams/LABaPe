@@ -1,10 +1,10 @@
 {
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
- "serialNumber": "urn:uuid:7c334115-d500-5dca-97b5-546a6a97ddac",
+ "serialNumber": "urn:uuid:a6357b15-6312-5e7f-8978-2616ee22558f",
  "version": 1,
  "metadata": {
-  "timestamp": "2026-12-16T00:00:00Z",
+  "timestamp": "2026-12-20T00:00:00Z",
   "tools": {
    "components": [
     {
@@ -36,11 +36,11 @@
  },
  "components": [
   {
-   "bom-ref": "pypi:alembic@1.20.0",
+   "bom-ref": "pypi:alembic@1.20.1",
    "type": "library",
    "name": "alembic",
-   "version": "1.20.0",
-   "purl": "pkg:pypi/alembic@1.20.0",
+   "version": "1.20.1",
+   "purl": "pkg:pypi/alembic@1.20.1",
    "licenses": [
     {
      "license": {
@@ -65,11 +65,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:annotated-doc@0.0.5",
+   "bom-ref": "pypi:annotated-doc@0.0.7",
    "type": "library",
    "name": "annotated-doc",
-   "version": "0.0.5",
-   "purl": "pkg:pypi/annotated-doc@0.0.5",
+   "version": "0.0.7",
+   "purl": "pkg:pypi/annotated-doc@0.0.7",
    "licenses": [
     {
      "license": {
@@ -123,11 +123,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:ansible-core@2.21.4",
+   "bom-ref": "pypi:ansible-core@2.22.1",
    "type": "library",
    "name": "ansible-core",
-   "version": "2.21.4",
-   "purl": "pkg:pypi/ansible-core@2.21.4",
+   "version": "2.22.1",
+   "purl": "pkg:pypi/ansible-core@2.22.1",
    "licenses": [
     {
      "license": {
@@ -152,11 +152,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:anyio@4.15.1",
+   "bom-ref": "pypi:anyio@4.16.0",
    "type": "library",
    "name": "anyio",
-   "version": "4.15.1",
-   "purl": "pkg:pypi/anyio@4.15.1",
+   "version": "4.16.0",
+   "purl": "pkg:pypi/anyio@4.16.0",
    "licenses": [
     {
      "license": {
@@ -181,11 +181,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:authlib@1.9.1",
+   "bom-ref": "pypi:authlib@1.9.12",
    "type": "library",
    "name": "Authlib",
-   "version": "1.9.1",
-   "purl": "pkg:pypi/authlib@1.9.1",
+   "version": "1.9.12",
+   "purl": "pkg:pypi/authlib@1.9.12",
    "licenses": [
     {
      "license": {
@@ -210,11 +210,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:certifi@2026.7.22",
+   "bom-ref": "pypi:certifi@2026.11.20",
    "type": "library",
    "name": "certifi",
-   "version": "2026.7.22",
-   "purl": "pkg:pypi/certifi@2026.7.22",
+   "version": "2026.11.20",
+   "purl": "pkg:pypi/certifi@2026.11.20",
    "licenses": [
     {
      "license": {
@@ -297,11 +297,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:charset-normalizer@3.5.2",
+   "bom-ref": "pypi:charset-normalizer@3.5.3",
    "type": "library",
    "name": "charset-normalizer",
-   "version": "3.5.2",
-   "purl": "pkg:pypi/charset-normalizer@3.5.2",
+   "version": "3.5.3",
+   "purl": "pkg:pypi/charset-normalizer@3.5.3",
    "licenses": [
     {
      "license": {
@@ -326,11 +326,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:click@8.5.0",
+   "bom-ref": "pypi:click@8.5.1",
    "type": "library",
    "name": "click",
-   "version": "8.5.0",
-   "purl": "pkg:pypi/click@8.5.0",
+   "version": "8.5.1",
+   "purl": "pkg:pypi/click@8.5.1",
    "licenses": [
     {
      "license": {
@@ -355,11 +355,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:cryptography@50.0.2",
+   "bom-ref": "pypi:cryptography@51.0.1",
    "type": "library",
    "name": "cryptography",
-   "version": "50.0.2",
-   "purl": "pkg:pypi/cryptography@50.0.2",
+   "version": "51.0.1",
+   "purl": "pkg:pypi/cryptography@51.0.1",
    "licenses": [
     {
      "expression": "Apache-2.0 OR BSD-3-Clause"
@@ -382,11 +382,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:fastapi@0.143.2",
+   "bom-ref": "pypi:fastapi@0.168.3",
    "type": "library",
    "name": "fastapi",
-   "version": "0.143.2",
-   "purl": "pkg:pypi/fastapi@0.143.2",
+   "version": "0.168.3",
+   "purl": "pkg:pypi/fastapi@0.168.3",
    "licenses": [
     {
      "license": {
@@ -498,11 +498,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:httpx@0.28.1",
+   "bom-ref": "pypi:httpx@0.29.0",
    "type": "library",
    "name": "httpx",
-   "version": "0.28.1",
-   "purl": "pkg:pypi/httpx@0.28.1",
+   "version": "0.29.0",
+   "purl": "pkg:pypi/httpx@0.29.0",
    "licenses": [
     {
      "license": {
@@ -527,11 +527,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:idna@3.20",
+   "bom-ref": "pypi:idna@3.22",
    "type": "library",
    "name": "idna",
-   "version": "3.20",
-   "purl": "pkg:pypi/idna@3.20",
+   "version": "3.22",
+   "purl": "pkg:pypi/idna@3.22",
    "licenses": [
     {
      "license": {
@@ -614,11 +614,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:joserfc@1.7.5",
+   "bom-ref": "pypi:joserfc@1.8.0",
    "type": "library",
    "name": "joserfc",
-   "version": "1.7.5",
-   "purl": "pkg:pypi/joserfc@1.7.5",
+   "version": "1.8.0",
+   "purl": "pkg:pypi/joserfc@1.8.0",
    "licenses": [
     {
      "license": {
@@ -730,11 +730,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:opentelemetry-api@1.45.1",
+   "bom-ref": "pypi:opentelemetry-api@1.46.2",
    "type": "library",
    "name": "opentelemetry-api",
-   "version": "1.45.1",
-   "purl": "pkg:pypi/opentelemetry-api@1.45.1",
+   "version": "1.46.2",
+   "purl": "pkg:pypi/opentelemetry-api@1.46.2",
    "licenses": [
     {
      "license": {
@@ -759,11 +759,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:packaging@26.3",
+   "bom-ref": "pypi:packaging@26.4",
    "type": "library",
    "name": "packaging",
-   "version": "26.3",
-   "purl": "pkg:pypi/packaging@26.3",
+   "version": "26.4",
+   "purl": "pkg:pypi/packaging@26.4",
    "licenses": [
     {
      "expression": "Apache-2.0 OR BSD-2-Clause"
@@ -815,11 +815,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:psycopg@3.3.6",
+   "bom-ref": "pypi:psycopg@3.3.10",
    "type": "library",
    "name": "psycopg",
-   "version": "3.3.6",
-   "purl": "pkg:pypi/psycopg@3.3.6",
+   "version": "3.3.10",
+   "purl": "pkg:pypi/psycopg@3.3.10",
    "licenses": [
     {
      "license": {
@@ -844,11 +844,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:psycopg-binary@3.3.6",
+   "bom-ref": "pypi:psycopg-binary@3.3.10",
    "type": "library",
    "name": "psycopg-binary",
-   "version": "3.3.6",
-   "purl": "pkg:pypi/psycopg-binary@3.3.6",
+   "version": "3.3.10",
+   "purl": "pkg:pypi/psycopg-binary@3.3.10",
    "licenses": [
     {
      "license": {
@@ -873,11 +873,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:pycparser@3.11",
+   "bom-ref": "pypi:pycparser@3.12",
    "type": "library",
    "name": "pycparser",
-   "version": "3.11",
-   "purl": "pkg:pypi/pycparser@3.11",
+   "version": "3.12",
+   "purl": "pkg:pypi/pycparser@3.12",
    "licenses": [
     {
      "license": {
@@ -902,11 +902,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:pydantic@2.14.1",
+   "bom-ref": "pypi:pydantic@2.14.4",
    "type": "library",
    "name": "pydantic",
-   "version": "2.14.1",
-   "purl": "pkg:pypi/pydantic@2.14.1",
+   "version": "2.14.4",
+   "purl": "pkg:pypi/pydantic@2.14.4",
    "licenses": [
     {
      "license": {
@@ -931,11 +931,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:pydantic-core@2.50.1",
+   "bom-ref": "pypi:pydantic-core@2.50.5",
    "type": "library",
    "name": "pydantic_core",
-   "version": "2.50.1",
-   "purl": "pkg:pypi/pydantic-core@2.50.1",
+   "version": "2.50.5",
+   "purl": "pkg:pypi/pydantic-core@2.50.5",
    "licenses": [
     {
      "license": {
@@ -960,11 +960,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:pydantic-settings@2.16.0",
+   "bom-ref": "pypi:pydantic-settings@2.16.4",
    "type": "library",
    "name": "pydantic-settings",
-   "version": "2.16.0",
-   "purl": "pkg:pypi/pydantic-settings@2.16.0",
+   "version": "2.16.4",
+   "purl": "pkg:pypi/pydantic-settings@2.16.4",
    "licenses": [
     {
      "license": {
@@ -1018,11 +1018,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:pyspnego@0.12.4",
+   "bom-ref": "pypi:pyspnego@0.13.0",
    "type": "library",
    "name": "pyspnego",
-   "version": "0.12.4",
-   "purl": "pkg:pypi/pyspnego@0.12.4",
+   "version": "0.13.0",
+   "purl": "pkg:pypi/pyspnego@0.13.0",
    "licenses": [
     {
      "license": {
@@ -1076,11 +1076,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:python-multipart@0.0.32",
+   "bom-ref": "pypi:python-multipart@0.0.37",
    "type": "library",
    "name": "python-multipart",
-   "version": "0.0.32",
-   "purl": "pkg:pypi/python-multipart@0.0.32",
+   "version": "0.0.37",
+   "purl": "pkg:pypi/python-multipart@0.0.37",
    "licenses": [
     {
      "license": {
@@ -1134,11 +1134,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:pyyaml@6.0.3",
+   "bom-ref": "pypi:pyyaml@6.0.5",
    "type": "library",
    "name": "PyYAML",
-   "version": "6.0.3",
-   "purl": "pkg:pypi/pyyaml@6.0.3",
+   "version": "6.0.5",
+   "purl": "pkg:pypi/pyyaml@6.0.5",
    "licenses": [
     {
      "license": {
@@ -1250,11 +1250,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:sqlalchemy@2.1.4",
+   "bom-ref": "pypi:sqlalchemy@2.1.10",
    "type": "library",
    "name": "SQLAlchemy",
-   "version": "2.1.4",
-   "purl": "pkg:pypi/sqlalchemy@2.1.4",
+   "version": "2.1.10",
+   "purl": "pkg:pypi/sqlalchemy@2.1.10",
    "licenses": [
     {
      "license": {
@@ -1279,11 +1279,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:starlette@1.8.0",
+   "bom-ref": "pypi:starlette@1.11.0",
    "type": "library",
    "name": "starlette",
-   "version": "1.8.0",
-   "purl": "pkg:pypi/starlette@1.8.0",
+   "version": "1.11.0",
+   "purl": "pkg:pypi/starlette@1.11.0",
    "licenses": [
     {
      "license": {
@@ -1337,11 +1337,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:typing-inspection@0.4.4",
+   "bom-ref": "pypi:typing-inspection@0.4.5",
    "type": "library",
    "name": "typing-inspection",
-   "version": "0.4.4",
-   "purl": "pkg:pypi/typing-inspection@0.4.4",
+   "version": "0.4.5",
+   "purl": "pkg:pypi/typing-inspection@0.4.5",
    "licenses": [
     {
      "license": {
@@ -1366,11 +1366,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:urllib3@2.8.0",
+   "bom-ref": "pypi:urllib3@2.8.1",
    "type": "library",
    "name": "urllib3",
-   "version": "2.8.0",
-   "purl": "pkg:pypi/urllib3@2.8.0",
+   "version": "2.8.1",
+   "purl": "pkg:pypi/urllib3@2.8.1",
    "licenses": [
     {
      "license": {
@@ -1395,11 +1395,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:uvicorn@0.54.0",
+   "bom-ref": "pypi:uvicorn@0.58.0",
    "type": "library",
    "name": "uvicorn",
-   "version": "0.54.0",
-   "purl": "pkg:pypi/uvicorn@0.54.0",
+   "version": "0.58.0",
+   "purl": "pkg:pypi/uvicorn@0.58.0",
    "licenses": [
     {
      "license": {
@@ -1424,11 +1424,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:uvloop@0.23.0",
+   "bom-ref": "pypi:uvloop@0.24.0",
    "type": "library",
    "name": "uvloop",
-   "version": "0.23.0",
-   "purl": "pkg:pypi/uvloop@0.23.0",
+   "version": "0.24.0",
+   "purl": "pkg:pypi/uvloop@0.24.0",
    "licenses": [
     {
      "license": {
@@ -1482,11 +1482,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:websockets@17.2",
+   "bom-ref": "pypi:websockets@17.4",
    "type": "library",
    "name": "websockets",
-   "version": "17.2",
-   "purl": "pkg:pypi/websockets@17.2",
+   "version": "17.4",
+   "purl": "pkg:pypi/websockets@17.4",
    "licenses": [
     {
      "license": {
@@ -1511,11 +1511,11 @@
    ]
   },
   {
-   "bom-ref": "pypi:xmltodict@1.0.4",
+   "bom-ref": "pypi:xmltodict@1.1.1",
    "type": "library",
    "name": "xmltodict",
-   "version": "1.0.4",
-   "purl": "pkg:pypi/xmltodict@1.0.4",
+   "version": "1.1.1",
+   "purl": "pkg:pypi/xmltodict@1.1.1",
    "licenses": [
     {
      "license": {
@@ -8001,11 +8001,11 @@
    ]
   },
   {
-   "bom-ref": "tool:OpenTofu@1.12.6",
+   "bom-ref": "tool:OpenTofu@1.12.14",
    "type": "application",
    "name": "OpenTofu",
-   "version": "1.12.6",
-   "purl": "pkg:generic/opentofu@1.12.6",
+   "version": "1.12.14",
+   "purl": "pkg:generic/opentofu@1.12.14",
    "description": "Creates the VMs (libvirt backend)",
    "licenses": [
     {
@@ -8352,11 +8352,11 @@
    ]
   },
   {
-   "bom-ref": "image:caddy:2.11.7",
+   "bom-ref": "image:caddy:2.11.9",
    "type": "container",
-   "name": "caddy:2.11.7",
-   "version": "2.11.7",
-   "purl": "pkg:oci/caddy@sha256:36c24ad91a7ff7bc4c87fe22bfa8df3c4b18da0773d73fc12ee2c52b98c0bb7e?repository_url=docker.io/library/caddy&tag=2.11.7",
+   "name": "caddy:2.11.9",
+   "version": "2.11.9",
+   "purl": "pkg:oci/caddy@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7?repository_url=docker.io/library/caddy&tag=2.11.9",
    "description": "Reverse proxy and HTTPS for the web interface and Authentik",
    "licenses": [
     {
@@ -8377,7 +8377,7 @@
     },
     {
      "name": "labape:digest",
-     "value": "sha256:36c24ad91a7ff7bc4c87fe22bfa8df3c4b18da0773d73fc12ee2c52b98c0bb7e"
+     "value": "sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7"
     }
    ]
   },
@@ -8472,11 +8472,11 @@
    ]
   },
   {
-   "bom-ref": "image:axllent/mailpit:v1.31.5",
+   "bom-ref": "image:axllent/mailpit:v1.35.1",
    "type": "container",
-   "name": "axllent/mailpit:v1.31.5",
-   "version": "v1.31.5",
-   "purl": "pkg:oci/mailpit@sha256:94f6b70c1436defae6799d9ac7ff0eeff9540465b842026d5cdb018f1c0234ea?repository_url=axllent/mailpit&tag=v1.31.5",
+   "name": "axllent/mailpit:v1.35.1",
+   "version": "v1.35.1",
+   "purl": "pkg:oci/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721?repository_url=axllent/mailpit&tag=v1.35.1",
    "description": "The stack's mail server: catches LABaPe's email, web page for admins at /mail/, optional forwarding",
    "licenses": [
     {
@@ -8497,16 +8497,16 @@
     },
     {
      "name": "labape:digest",
-     "value": "sha256:94f6b70c1436defae6799d9ac7ff0eeff9540465b842026d5cdb018f1c0234ea"
+     "value": "sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721"
     }
    ]
   },
   {
-   "bom-ref": "image:coredns/coredns:1.12.4",
+   "bom-ref": "image:coredns/coredns:1.15.0",
    "type": "container",
-   "name": "coredns/coredns:1.12.4",
-   "version": "1.12.4",
-   "purl": "pkg:oci/coredns?repository_url=coredns/coredns&tag=1.12.4",
+   "name": "coredns/coredns:1.15.0",
+   "version": "1.15.0",
+   "purl": "pkg:oci/coredns?repository_url=coredns/coredns&tag=1.15.0",
    "description": "The stack's internal DNS (optional, the dns profile)",
    "licenses": [
     {
@@ -8532,7 +8532,7 @@
    "type": "container",
    "name": "stalwartlabs/stalwart:v1.3.1",
    "version": "v1.3.1",
-   "purl": "pkg:oci/stalwart?repository_url=stalwartlabs/stalwart&tag=v1.3.1",
+   "purl": "pkg:oci/stalwart@sha256:da0483a0799aee8ceba5233e85c89ca7aff26ad07c4b14aeab4c56a2e37d402a?repository_url=stalwartlabs/stalwart&tag=v1.3.1",
    "description": "The stack's mailbox server (optional, the mailbox profile)",
    "scope": "required",
    "properties": [
@@ -8543,6 +8543,10 @@
     {
      "name": "labape:declared-in",
      "value": "container/compose.yaml"
+    },
+    {
+     "name": "labape:digest",
+     "value": "sha256:da0483a0799aee8ceba5233e85c89ca7aff26ad07c4b14aeab4c56a2e37d402a"
     }
    ]
   },
@@ -8607,11 +8611,11 @@
    ]
   },
   {
-   "bom-ref": "image:openbao/openbao:2.7.1",
+   "bom-ref": "image:openbao/openbao:2.7.4",
    "type": "container",
-   "name": "openbao/openbao:2.7.1",
-   "version": "2.7.1",
-   "purl": "pkg:oci/openbao@sha256:6d2b93856e3fcf7b18ad855a0b51eaba474dc8b79cf554379ea32034797d2acf?repository_url=openbao/openbao&tag=2.7.1",
+   "name": "openbao/openbao:2.7.4",
+   "version": "2.7.4",
+   "purl": "pkg:oci/openbao@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908?repository_url=openbao/openbao&tag=2.7.4",
    "description": "The secret store (platform secrets, environment secrets, VM sign-in)",
    "licenses": [
     {
@@ -8632,7 +8636,7 @@
     },
     {
      "name": "labape:digest",
-     "value": "sha256:6d2b93856e3fcf7b18ad855a0b51eaba474dc8b79cf554379ea32034797d2acf"
+     "value": "sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908"
     }
    ]
   },
@@ -8690,11 +8694,11 @@
    ]
   },
   {
-   "bom-ref": "image:ghcr.io/goauthentik/server:2026.8.3",
+   "bom-ref": "image:ghcr.io/goauthentik/server:2026.8.7",
    "type": "container",
-   "name": "ghcr.io/goauthentik/server:2026.8.3",
-   "version": "2026.8.3",
-   "purl": "pkg:oci/server@sha256:ab9b4e8cc4ab3f8d1198d2db6aeea66bafea1963b3f2843589e0d163f97d9849?repository_url=ghcr.io/goauthentik/server&tag=2026.8.3",
+   "name": "ghcr.io/goauthentik/server:2026.8.7",
+   "version": "2026.8.7",
+   "purl": "pkg:oci/server@sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7?repository_url=ghcr.io/goauthentik/server&tag=2026.8.7",
    "description": "Sign-in (OIDC) for the lab's test and single-host installs",
    "scope": "required",
    "properties": [
@@ -8708,7 +8712,7 @@
     },
     {
      "name": "labape:digest",
-     "value": "sha256:ab9b4e8cc4ab3f8d1198d2db6aeea66bafea1963b3f2843589e0d163f97d9849"
+     "value": "sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7"
     }
    ]
   },
@@ -8717,7 +8721,7 @@
    "type": "container",
    "name": "postgres:16-alpine",
    "version": "16-alpine",
-   "purl": "pkg:oci/postgres@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea?repository_url=docker.io/library/postgres&tag=16-alpine",
+   "purl": "pkg:oci/postgres@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93?repository_url=docker.io/library/postgres&tag=16-alpine",
    "description": "Authentik's database",
    "licenses": [
     {
@@ -8738,7 +8742,7 @@
     },
     {
      "name": "labape:digest",
-     "value": "sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea"
+     "value": "sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93"
     }
    ]
   }
@@ -8762,20 +8766,20 @@
     "npm:tus-js-client@4.3.1",
     "npm:typescript@7.1.2",
     "npm:vite@8.4.4",
-    "pypi:alembic@1.20.0",
-    "pypi:ansible-core@2.21.4",
-    "pypi:authlib@1.9.1",
-    "pypi:cryptography@50.0.2",
-    "pypi:fastapi@0.143.2",
-    "pypi:httpx@0.28.1",
+    "pypi:alembic@1.20.1",
+    "pypi:ansible-core@2.22.1",
+    "pypi:authlib@1.9.12",
+    "pypi:cryptography@51.0.1",
+    "pypi:fastapi@0.168.3",
+    "pypi:httpx@0.29.0",
     "pypi:itsdangerous@2.2.0",
-    "pypi:psycopg@3.3.6",
-    "pypi:pydantic-settings@2.16.0",
-    "pypi:python-multipart@0.0.32",
+    "pypi:psycopg@3.3.10",
+    "pypi:pydantic-settings@2.16.4",
+    "pypi:python-multipart@0.0.37",
     "pypi:pywinrm@0.5.0",
-    "pypi:pyyaml@6.0.3",
-    "pypi:sqlalchemy@2.1.4",
-    "pypi:uvicorn@0.54.0"
+    "pypi:pyyaml@6.0.5",
+    "pypi:sqlalchemy@2.1.10",
+    "pypi:uvicorn@0.58.0"
    ]
   },
   {
@@ -8887,11 +8891,11 @@
    "dependsOn": []
   },
   {
-   "ref": "image:axllent/mailpit:v1.31.5",
+   "ref": "image:axllent/mailpit:v1.35.1",
    "dependsOn": []
   },
   {
-   "ref": "image:caddy:2.11.7",
+   "ref": "image:caddy:2.11.9",
    "dependsOn": []
   },
   {
@@ -8903,7 +8907,7 @@
    "dependsOn": []
   },
   {
-   "ref": "image:coredns/coredns:1.12.4",
+   "ref": "image:coredns/coredns:1.15.0",
    "dependsOn": []
   },
   {
@@ -8915,7 +8919,7 @@
    "dependsOn": []
   },
   {
-   "ref": "image:ghcr.io/goauthentik/server:2026.8.3",
+   "ref": "image:ghcr.io/goauthentik/server:2026.8.7",
    "dependsOn": []
   },
   {
@@ -8931,7 +8935,7 @@
    "dependsOn": []
   },
   {
-   "ref": "image:openbao/openbao:2.7.1",
+   "ref": "image:openbao/openbao:2.7.4",
    "dependsOn": []
   },
   {
@@ -9956,15 +9960,15 @@
    "dependsOn": []
   },
   {
-   "ref": "pypi:alembic@1.20.0",
+   "ref": "pypi:alembic@1.20.1",
    "dependsOn": [
     "pypi:mako@1.4.3",
-    "pypi:sqlalchemy@2.1.4",
+    "pypi:sqlalchemy@2.1.10",
     "pypi:typing-extensions@4.16.0"
    ]
   },
   {
-   "ref": "pypi:annotated-doc@0.0.5",
+   "ref": "pypi:annotated-doc@0.0.7",
    "dependsOn": []
   },
   {
@@ -9972,37 +9976,37 @@
    "dependsOn": []
   },
   {
-   "ref": "pypi:ansible-core@2.21.4",
+   "ref": "pypi:ansible-core@2.22.1",
    "dependsOn": [
-    "pypi:cryptography@50.0.2",
+    "pypi:cryptography@51.0.1",
     "pypi:jinja2@3.1.6",
-    "pypi:packaging@26.3",
-    "pypi:pyyaml@6.0.3",
+    "pypi:packaging@26.4",
+    "pypi:pyyaml@6.0.5",
     "pypi:resolvelib@1.2.1"
    ]
   },
   {
-   "ref": "pypi:anyio@4.15.1",
+   "ref": "pypi:anyio@4.16.0",
    "dependsOn": [
-    "pypi:idna@3.20",
+    "pypi:idna@3.22",
     "pypi:typing-extensions@4.16.0"
    ]
   },
   {
-   "ref": "pypi:authlib@1.9.1",
+   "ref": "pypi:authlib@1.9.12",
    "dependsOn": [
-    "pypi:cryptography@50.0.2",
-    "pypi:joserfc@1.7.5"
+    "pypi:cryptography@51.0.1",
+    "pypi:joserfc@1.8.0"
    ]
   },
   {
-   "ref": "pypi:certifi@2026.7.22",
+   "ref": "pypi:certifi@2026.11.20",
    "dependsOn": []
   },
   {
    "ref": "pypi:cffi@2.1.1",
    "dependsOn": [
-    "pypi:pycparser@3.11"
+    "pypi:pycparser@3.12"
    ]
   },
   {
@@ -10010,29 +10014,31 @@
    "dependsOn": []
   },
   {
-   "ref": "pypi:charset-normalizer@3.5.2",
+   "ref": "pypi:charset-normalizer@3.5.3",
    "dependsOn": []
   },
   {
-   "ref": "pypi:click@8.5.0",
+   "ref": "pypi:click@8.5.1",
    "dependsOn": []
   },
   {
-   "ref": "pypi:cryptography@50.0.2",
+   "ref": "pypi:cryptography@51.0.1",
    "dependsOn": [
+    "pypi:cffi@2.1.1",
     "pypi:cffi@2.1.1",
     "pypi:typing-extensions@4.16.0"
    ]
   },
   {
-   "ref": "pypi:fastapi@0.143.2",
+   "ref": "pypi:fastapi@0.168.3",
    "dependsOn": [
-    "pypi:annotated-doc@0.0.5",
-    "pypi:opentelemetry-api@1.45.1",
-    "pypi:pydantic@2.14.1",
-    "pypi:starlette@1.8.0",
+    "pypi:annotated-doc@0.0.7",
+    "pypi:anyio@4.16.0",
+    "pypi:opentelemetry-api@1.46.2",
+    "pypi:pydantic@2.14.4",
+    "pypi:starlette@1.11.0",
     "pypi:typing-extensions@4.16.0",
-    "pypi:typing-inspection@0.4.4"
+    "pypi:typing-inspection@0.4.5"
    ]
   },
   {
@@ -10042,7 +10048,7 @@
   {
    "ref": "pypi:httpcore@1.0.9",
    "dependsOn": [
-    "pypi:certifi@2026.7.22",
+    "pypi:certifi@2026.11.20",
     "pypi:h11@0.16.0"
    ]
   },
@@ -10051,16 +10057,16 @@
    "dependsOn": []
   },
   {
-   "ref": "pypi:httpx@0.28.1",
+   "ref": "pypi:httpx@0.29.0",
    "dependsOn": [
-    "pypi:anyio@4.15.1",
-    "pypi:certifi@2026.7.22",
+    "pypi:anyio@4.16.0",
+    "pypi:certifi@2026.11.20",
     "pypi:httpcore@1.0.9",
-    "pypi:idna@3.20"
+    "pypi:idna@3.22"
    ]
   },
   {
-   "ref": "pypi:idna@3.20",
+   "ref": "pypi:idna@3.22",
    "dependsOn": []
   },
   {
@@ -10074,9 +10080,9 @@
    ]
   },
   {
-   "ref": "pypi:joserfc@1.7.5",
+   "ref": "pypi:joserfc@1.8.0",
    "dependsOn": [
-    "pypi:cryptography@50.0.2"
+    "pypi:cryptography@51.0.1"
    ]
   },
   {
@@ -10094,13 +10100,13 @@
    "dependsOn": []
   },
   {
-   "ref": "pypi:opentelemetry-api@1.45.1",
+   "ref": "pypi:opentelemetry-api@1.46.2",
    "dependsOn": [
     "pypi:typing-extensions@4.16.0"
    ]
   },
   {
-   "ref": "pypi:packaging@26.3",
+   "ref": "pypi:packaging@26.4",
    "dependsOn": []
   },
   {
@@ -10108,41 +10114,41 @@
    "dependsOn": []
   },
   {
-   "ref": "pypi:psycopg-binary@3.3.6",
+   "ref": "pypi:psycopg-binary@3.3.10",
    "dependsOn": []
   },
   {
-   "ref": "pypi:psycopg@3.3.6",
+   "ref": "pypi:psycopg@3.3.10",
    "dependsOn": [
     "pypi:typing-extensions@4.16.0"
    ]
   },
   {
-   "ref": "pypi:pycparser@3.11",
+   "ref": "pypi:pycparser@3.12",
    "dependsOn": []
   },
   {
-   "ref": "pypi:pydantic-core@2.50.1",
+   "ref": "pypi:pydantic-core@2.50.5",
    "dependsOn": [
     "pypi:typing-extensions@4.16.0"
    ]
   },
   {
-   "ref": "pypi:pydantic-settings@2.16.0",
+   "ref": "pypi:pydantic-settings@2.16.4",
    "dependsOn": [
-    "pypi:pydantic@2.14.1",
+    "pypi:pydantic@2.14.4",
     "pypi:python-dotenv@1.2.4",
     "pypi:typing-extensions@4.16.0",
-    "pypi:typing-inspection@0.4.4"
+    "pypi:typing-inspection@0.4.5"
    ]
   },
   {
-   "ref": "pypi:pydantic@2.14.1",
+   "ref": "pypi:pydantic@2.14.4",
    "dependsOn": [
     "pypi:annotated-types@0.8.0",
-    "pypi:pydantic-core@2.50.1",
+    "pypi:pydantic-core@2.50.5",
     "pypi:typing-extensions@4.16.0",
-    "pypi:typing-inspection@0.4.4"
+    "pypi:typing-inspection@0.4.5"
    ]
   },
   {
@@ -10150,9 +10156,9 @@
    "dependsOn": []
   },
   {
-   "ref": "pypi:pyspnego@0.12.4",
+   "ref": "pypi:pyspnego@0.13.0",
    "dependsOn": [
-    "pypi:cryptography@50.0.2"
+    "pypi:cryptography@51.0.1"
    ]
   },
   {
@@ -10160,7 +10166,7 @@
    "dependsOn": []
   },
   {
-   "ref": "pypi:python-multipart@0.0.32",
+   "ref": "pypi:python-multipart@0.0.37",
    "dependsOn": []
   },
   {
@@ -10168,28 +10174,28 @@
    "dependsOn": [
     "pypi:requests-ntlm@1.3.0",
     "pypi:requests@2.34.2",
-    "pypi:xmltodict@1.0.4"
+    "pypi:xmltodict@1.1.1"
    ]
   },
   {
-   "ref": "pypi:pyyaml@6.0.3",
+   "ref": "pypi:pyyaml@6.0.5",
    "dependsOn": []
   },
   {
    "ref": "pypi:requests-ntlm@1.3.0",
    "dependsOn": [
-    "pypi:cryptography@50.0.2",
-    "pypi:pyspnego@0.12.4",
+    "pypi:cryptography@51.0.1",
+    "pypi:pyspnego@0.13.0",
     "pypi:requests@2.34.2"
    ]
   },
   {
    "ref": "pypi:requests@2.34.2",
    "dependsOn": [
-    "pypi:certifi@2026.7.22",
-    "pypi:charset-normalizer@3.5.2",
-    "pypi:idna@3.20",
-    "pypi:urllib3@2.8.0"
+    "pypi:certifi@2026.11.20",
+    "pypi:charset-normalizer@3.5.3",
+    "pypi:idna@3.22",
+    "pypi:urllib3@2.8.1"
    ]
   },
   {
@@ -10197,15 +10203,15 @@
    "dependsOn": []
   },
   {
-   "ref": "pypi:sqlalchemy@2.1.4",
+   "ref": "pypi:sqlalchemy@2.1.10",
    "dependsOn": [
     "pypi:typing-extensions@4.16.0"
    ]
   },
   {
-   "ref": "pypi:starlette@1.8.0",
+   "ref": "pypi:starlette@1.11.0",
    "dependsOn": [
-    "pypi:anyio@4.15.1",
+    "pypi:anyio@4.16.0",
     "pypi:typing-extensions@4.16.0"
    ]
   },
@@ -10214,43 +10220,42 @@
    "dependsOn": []
   },
   {
-   "ref": "pypi:typing-inspection@0.4.4",
+   "ref": "pypi:typing-inspection@0.4.5",
    "dependsOn": [
     "pypi:typing-extensions@4.16.0"
    ]
   },
   {
-   "ref": "pypi:urllib3@2.8.0",
+   "ref": "pypi:urllib3@2.8.1",
    "dependsOn": []
   },
   {
-   "ref": "pypi:uvicorn@0.54.0",
+   "ref": "pypi:uvicorn@0.58.0",
    "dependsOn": [
-    "pypi:click@8.5.0",
-    "pypi:h11@0.16.0",
-    "pypi:typing-extensions@4.16.0"
+    "pypi:click@8.5.1",
+    "pypi:h11@0.16.0"
    ]
   },
   {
-   "ref": "pypi:uvloop@0.23.0",
+   "ref": "pypi:uvloop@0.24.0",
    "dependsOn": []
   },
   {
    "ref": "pypi:watchfiles@1.3.0",
    "dependsOn": [
-    "pypi:anyio@4.15.1"
+    "pypi:anyio@4.16.0"
    ]
   },
   {
-   "ref": "pypi:websockets@17.2",
+   "ref": "pypi:websockets@17.4",
    "dependsOn": []
   },
   {
-   "ref": "pypi:xmltodict@1.0.4",
+   "ref": "pypi:xmltodict@1.1.1",
    "dependsOn": []
   },
   {
-   "ref": "tool:OpenTofu@1.12.6",
+   "ref": "tool:OpenTofu@1.12.14",
    "dependsOn": []
   },
   {

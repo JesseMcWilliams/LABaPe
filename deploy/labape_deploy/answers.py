@@ -192,7 +192,7 @@ ANSWERS: dict[str, Answer] = {a.name: a for a in [
     # Templates are built from the web interface (question 129); an answer file may still list some.
     Answer("TemplatesToBuild", "Templates to build now, as os-key:name (e.g. rocky9:rocky9-base-2026.10); empty for none",
            kind="list", default=lambda a: [], ask=False),
-    Answer("TofuVersion", "OpenTofu version", default="1.12.6", ask=False),
+    Answer("TofuVersion", "OpenTofu version", default="1.12.14", ask=False),
     Answer("PackerVersion", "Packer version", default="1.16.1", ask=False),
     Answer("AnsibleCoreVersion", "ansible-core version", default="2.21.4", ask=False),
 ]}
