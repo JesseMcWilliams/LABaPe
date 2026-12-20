@@ -14,6 +14,7 @@ User-visible changes not yet covered in `User_Docs/`. One line each; remove a li
 - Installer: the mailbox server answers `InstallMailbox`, `MailDomain`, `MailboxHostname` (deploy README done; Admin guide, Mail).
 - Admin -> Mail -> Mailboxes: *Change name* for the server name after set-up (it must resolve to the stack; the certificate follows) (Admin guide, Mail).
 - The mailbox server's name in a browser redirects to the My mailbox page (Admin guide, Mail; Web interface guide, My mailbox).
+- My mailbox: the list of your app passwords, Remove, and the limit of 5 (Web interface guide, My mailbox).
 - My mailbox (user menu): mail client settings and an app password for your own mailbox (Web interface guide, new section "My mailbox"; HelpHere already points at it).
 - Admin -> Mail -> Mailboxes: a changed address renames the mailbox; the mailbox mail is in the stack backup and restore (Admin guide, Mail and Backup).
 - Admin -> Mail -> Mailboxes (Stalwart): set up, app passwords, catch-all, domain rules (Admin guide, Mail; Web interface guide: reading mail with a client). Design §95.

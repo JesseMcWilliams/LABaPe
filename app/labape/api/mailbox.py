@@ -131,6 +131,50 @@ def my_app_password(body: AppPasswordIn, request: Request, db: Session = Depends
     return _app_password(db, db.get(User, p.user_id), body, request, p)
 
 
+def _app_password_list(db: Session, user: User | None) -> dict:
+    _need()
+    if user is None:
+        raise FieldError("user", "No such user.", status_code=404)
+    try:
+        return mailbox.list_app_passwords(db, user)
+    except mailbox.MailboxError as exc:
+        raise _fail(exc) from exc
+
+
+def _app_password_revoke(db: Session, user: User | None, pid: str, request: Request, actor: Principal) -> dict:
+    _need()
+    if user is None:
+        raise FieldError("user", "No such user.", status_code=404)
+    try:
+        desc = mailbox.revoke_app_password(db, user, pid)
+    except mailbox.MailboxError as exc:
+        raise _fail(exc, code=404 if "no such" in str(exc) else 409) from exc
+    audit(db, actor.username, "mailbox.app_password.revoke", object_type="user", object_id=user.id,
+          detail={"for": user.username, "description": desc}, source_ip=client_ip(request))
+    return mailbox.list_app_passwords(db, user)
+
+
+@router.get("/api/mailbox/app-passwords")
+def my_app_passwords(db: Session = Depends(get_db), p: Principal = Depends(current_principal)):
+    """The signed-in user's own app passwords: descriptions only, never a secret."""
+    return _app_password_list(db, db.get(User, p.user_id))
+
+
+@router.delete("/api/mailbox/app-passwords/{pid}")
+def revoke_my_app_password(pid: str, request: Request, db: Session = Depends(get_db), p: Principal = Depends(current_principal)):
+    return _app_password_revoke(db, db.get(User, p.user_id), pid, request, p)
+
+
+@router.get("/api/admin/mailbox/users/{user_id}/app-passwords")
+def user_app_passwords(user_id: int, db: Session = Depends(get_db), _: Principal = Depends(require_roles("admin"))):
+    return _app_password_list(db, db.get(User, user_id))
+
+
+@router.delete("/api/admin/mailbox/users/{user_id}/app-passwords/{pid}")
+def revoke_user_app_password(user_id: int, pid: str, request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_roles("admin"))):
+    return _app_password_revoke(db, db.get(User, user_id), pid, request, p)
+
+
 @router.post("/api/admin/mailbox/users/{user_id}/app-password")
 def user_app_password(user_id: int, body: AppPasswordIn, request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_roles("admin"))):
     return _app_password(db, db.get(User, user_id), body, request, p)
