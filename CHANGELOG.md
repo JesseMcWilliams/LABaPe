@@ -7,6 +7,10 @@ Versions follow `vMAJOR.MINOR.PATCH`; the image is stamped with
 
 ## [Unreleased]
 
+## [0.8.7] - 2026-12-20
+
+A mailbox server (Stalwart) beside Mailpit: a real mailbox for each user in the internal email domain, a My mailbox page with app passwords you can list and remove, a changeable server name that opens that page in a browser, forwarding that works and relays through Settings -> Email, LABaPe's own mail through it, the mailbox volumes in the stack backup, and an installer step to set it up. Also a release check of every package (all Python and web packages brought up to date, including Vite 8), security updates to six pinned components (Authentik, Caddy, OpenBao, Mailpit, CoreDNS, OpenTofu), a narrow Authentik account for address sync, and the temperature chart on each KVM host's own page.
+
 - **Packages brought up to date** (found by the new release check): every locked Python package (fastapi, cryptography, SQLAlchemy, ansible-core 2.22 and the rest) and the web build tools (vite 8, TypeScript 7, @vitejs/plugin-react 6), which also clears the known advisories in certifi, joserfc, opentelemetry-api, react-router, semver and vite. MUI stays on 7 (held in `dep_check.allow.json`: version 9 renames icons and props).
 - **A release checks its packages** (`tools/helpers/dep_check.py`, run by `release.sh`; `--skip-deps` skips): every locked Python and npm package is looked up on PyPI, npm and OSV. A direct dependency behind the latest version, or any known vulnerability, stops the release; indirect ones that are behind are listed. A deliberate hold goes in `tools/helpers/dep_check.allow.json` with a reason. Debian packages, engine tools and images aren't covered.
 - **The installer can set up the mailbox server** (`InstallMailbox`, `MailDomain`, `MailboxHostname`; step `Stack.Mailbox`; off by default, needs the update agent): it sets the internal email domain and asks the agent to start Stalwart, and LABaPe configures it in a few minutes. New `labape mailbox-enable` command.
@@ -22,6 +26,7 @@ Versions follow `vMAJOR.MINOR.PATCH`; the image is stamped with
 - **The mailbox server relays outside mail through Settings -> Email** (question 257): a forward to an outside address now leaves the lab through the same outgoing server the copier uses; with those settings off, delivery is direct again.
 - **Authentik address sync uses its own narrow account** (question 256): `authentik-mailer` is made on first use with akadmin's stored password, holds no permissions, and is granted *view* and *change* on one user at a time, never an administrator. Replaces the use of `authentik-rotator`, which could only see `akadmin`.
 - **The temperature chart moved to each KVM host's own Dashboard page** (Admin -> KVM hosts -> host -> Dashboard, 24 hours, 3 days or 7 days) from the main dashboard, where v0.8.6 put it. `GET /api/dashboard/temperatures` takes an optional `host`.
+
 ## [0.8.6] - 2026-12-16
 
 Users' email (internal domain, editable address, pass-through forward, a copy to an outside address, and Authentik sending through Mailpit), internal DNS answers for DHCP VMs with a resolver alert, NVMe self-test warnings for old smartmontools, update catch-up with Admin -> What's new, a dashboard temperature chart, Set up Forgejo from Admin -> Forgejo, and per-stack syslog forwarding files.

@@ -649,7 +649,7 @@
   ],
   "dpkg_total": 116
  },
- "image_version": "v0.8.6-42-gde67da1-dirty",
+ "image_version": "v0.8.6-46-g1041132",
  "captured": "2026-12-20",
- "captured_from": "the lab stack's worker container (labape:local, built as v0.8.6-42-gde67da1-dirty) and the images it runs"
+ "captured_from": "the lab stack's worker container (labape:local, built as v0.8.6-46-g1041132) and the images it runs"
 }

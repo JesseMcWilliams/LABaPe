@@ -1,7 +1,7 @@
 {
  "bomFormat": "CycloneDX",
  "specVersion": "1.5",
- "serialNumber": "urn:uuid:a6357b15-6312-5e7f-8978-2616ee22558f",
+ "serialNumber": "urn:uuid:88a243b2-8a62-5cf8-8eb4-75c72f52b055",
  "version": 1,
  "metadata": {
   "timestamp": "2026-12-20T00:00:00Z",
@@ -14,10 +14,10 @@
    ]
   },
   "component": {
-   "bom-ref": "labape@0.8.6",
+   "bom-ref": "labape@0.8.7",
    "type": "application",
    "name": "LABaPe",
-   "version": "0.8.6",
+   "version": "0.8.7",
    "licenses": [
     {
      "license": {
@@ -8749,7 +8749,7 @@
  ],
  "dependencies": [
   {
-   "ref": "labape@0.8.6",
+   "ref": "labape@0.8.7",
    "dependsOn": [
     "npm:@emotion/react@11.14.0",
     "npm:@emotion/styled@11.14.1",
