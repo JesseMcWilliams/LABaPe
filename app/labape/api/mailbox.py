@@ -19,6 +19,10 @@ class EnableIn(BaseModel):
     bind: str = Field(default="", max_length=15)
 
 
+class HostnameIn(BaseModel):
+    hostname: str = Field(min_length=1, max_length=253)
+
+
 class CatchAllIn(BaseModel):
     catch_all: bool
 
@@ -85,6 +89,18 @@ def put_own_mail(body: OwnMailIn, request: Request, db: Session = Depends(get_db
         raise FieldError("own_mail", "Set up the mail server first.", status_code=409)
     mailbox.save(db, {**c, "own_mail": body.own_mail})
     audit(db, p.username, "mailbox.own_mail", detail={"on": body.own_mail}, source_ip=client_ip(request))
+    return mailbox.status(db)
+
+
+@router.put("/api/admin/mailbox/hostname")
+def put_hostname(body: HostnameIn, request: Request, db: Session = Depends(get_db), p: Principal = Depends(require_roles("admin"))):
+    """The name mail clients use for the server, changed after set-up; its certificate follows at the next pass."""
+    _need()
+    try:
+        name = mailbox.set_hostname(db, body.hostname)
+    except mailbox.MailboxError as exc:
+        raise _fail(exc, "hostname", 422 if "host name" in str(exc) else 409) from exc
+    audit(db, p.username, "mailbox.hostname", detail={"hostname": name}, source_ip=client_ip(request))
     return mailbox.status(db)
 
 

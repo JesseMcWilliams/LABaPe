@@ -30,6 +30,7 @@ export default function MailboxSection({ stackAddress }: { stackAddress: string 
   const hostValue = host ?? (s.hostname || (s.domain ? `mail.${s.domain}` : ""));
   const bindValue = bind ?? (s.bind || stackAddress);
   const ready = s.enabled && s.bootstrapped && s.ok;
+  const nameChanged = hostValue.trim().toLowerCase() !== s.hostname;
 
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
@@ -55,6 +56,16 @@ export default function MailboxSection({ stackAddress }: { stackAddress: string 
               title={s.domain ? "The update agent starts the server" : "Set the internal email domain first"}
               onClick={() => run(() => api.post("/api/admin/mailbox/enable", { hostname: hostValue, bind: bindValue }), "Starting the mail server: the update agent is on it.")}>
               Set up
+            </Button>
+          </Stack>
+        )}
+        {s.enabled && (
+          <Stack direction="row" spacing={2} sx={{ alignItems: "flex-start", flexWrap: "wrap" }}>
+            <Field label="Server name" size="small" value={hostValue} sx={{ minWidth: 280 }} onChange={(e) => setHost(e.target.value)}
+              help="The name mail clients use, such as mail.jlm.lan. It must resolve to this stack (Admin -> DNS); a new certificate follows within a few minutes" />
+            <Button size="small" variant="outlined" disabled={busy || !nameChanged || !hostValue.trim()}
+              onClick={() => run(() => api.put("/api/admin/mailbox/hostname", { hostname: hostValue }).then(() => setHost(null)), "Saved: the certificate for the new name follows at the next pass or with Sync now.")}>
+              Change name
             </Button>
           </Stack>
         )}

@@ -445,12 +445,33 @@ def _cert_state(j: Jmap, names: set[str]) -> tuple[str, dt.datetime | None]:
     return "", None
 
 
+def _drop_stale_certificates(j: Jmap, names: set[str]) -> None:
+    """A certificate this server made for another name (the name was changed) is removed, so only the current one stays."""
+    stale = [c["id"] for c in j.get("x:Certificate", ids=None, properties=["subjectAlternativeNames"])
+             if SERVICE in (c.get("subjectAlternativeNames") or []) and set(c.get("subjectAlternativeNames") or []) != names]
+    if stale:
+        j.set("x:Certificate", destroy=stale)
+
+
+def set_hostname(db: Session, name: str) -> str:
+    """Change the name mail clients use (Admin -> Mail): the next pass issues a certificate for it and drops the old one.
+    The name has to resolve to this stack in DNS (Admin -> DNS can do that)."""
+    name = check_hostname(name)
+    c = config(db)
+    if not c["enabled"]:
+        raise MailboxError("set the mail server up first; its name is chosen there")
+    if name != c["hostname"]:
+        save(db, {**c, "hostname": name})
+    return name
+
+
 def ensure_certificate(db: Session, j: Jmap, c: dict) -> str:
     """Issue the server's certificate from the platform CA and give it to Stalwart; renewed 10 days before it ends."""
     from . import ca, syslogstack
     if not ca.configured():
         return "the platform CA isn't set up; the mail server uses its own certificate"
     names = {c["hostname"], SERVICE, "localhost"}
+    _drop_stale_certificates(j, names)
     cid, expires = _cert_state(j, names)
     if cid and expires and expires > dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=RENEW_DAYS):
         return ""
