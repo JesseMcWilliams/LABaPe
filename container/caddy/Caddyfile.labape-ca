@@ -19,6 +19,17 @@
 # Extra sites added in Admin -> Web proxy (design §88), one file each, written by container/caddy/proxy_sites.py.
 import /etc/caddy/sites.d/*.caddy
 
+# The mailbox server's name (design §95) has no web page: a browser sent there lands on the My mailbox page.
+{$LABAPE_MAILBOX_HOSTNAME:mail.invalid} {
+	tls {
+		issuer acme {
+			dir https://labape-ca:9000/acme/acme/directory
+			trusted_roots /labape-ca/certs/root_ca.crt
+		}
+	}
+	redir https://{$LABAPE_HOSTNAME}/mailbox 302
+}
+
 # Forgejo (design §85) on its own name, its certificate from the platform CA like this site's.
 {$LABAPE_FORGEJO_HOSTNAME:git.invalid} {
 	tls {

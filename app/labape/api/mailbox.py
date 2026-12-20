@@ -97,7 +97,7 @@ def put_hostname(body: HostnameIn, request: Request, db: Session = Depends(get_d
     """The name mail clients use for the server, changed after set-up; its certificate follows at the next pass."""
     _need()
     try:
-        name = mailbox.set_hostname(db, body.hostname)
+        name = mailbox.set_hostname(db, body.hostname, p.username)
     except mailbox.MailboxError as exc:
         raise _fail(exc, "hostname", 422 if "host name" in str(exc) else 409) from exc
     audit(db, p.username, "mailbox.hostname", detail={"hostname": name}, source_ip=client_ip(request))

@@ -159,7 +159,7 @@ def test_enable_writes_the_recovery_password_and_asks_the_agent(stalwart):
         mailbox.enable(db, "root", bind="172.21.20.11")
         c = mailbox.config(db)
     assert c["enabled"] and c["hostname"] == "mail.labape.test"
-    assert stalwart.sent == [("mailbox", "enable", {"address": "172.21.20.11"})]
+    assert stalwart.sent == [("mailbox", "enable", {"hostname": "mail.labape.test", "address": "172.21.20.11"})]
     text = (stalwart.dir / "mailbox" / "recovery.env").read_text()
     assert text.startswith("STALWART_RECOVERY_ADMIN=admin:") and (oct((stalwart.dir / "mailbox" / "recovery.env").stat().st_mode)[-3:] in ("600", "666", "644"))
 
@@ -406,7 +406,7 @@ def test_cli_mailbox_enable_sets_the_domain_and_asks_the_agent(stalwart, capsys)
     with session_factory()() as db:
         assert appsettings.get(db, "stack_mail").internal_domain == "lab.test"
         assert mailbox.config(db)["enabled"] and mailbox.config(db)["hostname"] == "mail.lab.test"
-    assert stalwart.sent == [("mailbox", "enable", {"address": "172.21.20.11"})]
+    assert stalwart.sent == [("mailbox", "enable", {"hostname": "mail.lab.test", "address": "172.21.20.11"})]
     # a different domain is refused without --force
     assert cli.cmd_mailbox_enable(argparse.Namespace(domain="other.test", hostname="", bind="", force=False)) == 1
 
@@ -425,3 +425,12 @@ def test_the_server_name_can_be_changed_and_the_old_certificate_goes(client, sta
     j = mailbox.Jmap("admin@labape.test", "perm-secret")
     mailbox._drop_stale_certificates(j, {"mail.jlm.lan", "labape-mailbox", "localhost"})
     assert sorted(stalwart.certs) == ["new", "other"]                  # only this server's own old certificate was removed
+
+
+def test_a_changed_name_asks_the_agent_to_move_the_web_address(client, stalwart):
+    _admin_session(client)
+    with session_factory()() as db:
+        mailbox.enable(db, "root", hostname="mail.labape.test")
+    stalwart.sent.clear()
+    assert client.put("/api/admin/mailbox/hostname", json={"hostname": "mail.jlm.lan"}).status_code == 200
+    assert stalwart.sent == [("mailbox", "name", {"hostname": "mail.jlm.lan"})]

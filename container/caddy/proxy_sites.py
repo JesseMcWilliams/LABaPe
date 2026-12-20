@@ -48,7 +48,7 @@ def env(key: str) -> str:
 
 def reserved() -> set[str]:
     """The stack's own names: a site may not take one over."""
-    names = {env("LABAPE_HOSTNAME").lower(), env("LABAPE_FORGEJO_HOSTNAME").lower(), "localhost"}
+    names = {env("LABAPE_HOSTNAME").lower(), env("LABAPE_FORGEJO_HOSTNAME").lower(), env("LABAPE_MAILBOX_HOSTNAME").lower(), "localhost"}
     names |= {n.strip().lower() for n in env("LABAPE_ALT_NAMES").split(",") if n.strip()}
     return {n for n in names if n}
 
