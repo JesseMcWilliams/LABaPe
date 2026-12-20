@@ -4,7 +4,7 @@
 
 ## 1. State
 
-**Latest release:** v0.8.6 (2026-12-16)
+**Latest release:** v0.8.7 (2026-12-20)
 
 v0.8.5 contains everything in the table below. **After it (PR #330, branch `2026-12-16-catch-up-whatsnew`, not released: the user said no release yet)** the CHANGELOG's `[Unreleased]` lists: per-stack syslog forwarding files, Set up Forgejo on Admin -> Forgejo, the Web proxy page's first automatic read, a dashboard temperature chart (one line per KVM host), and the update catch-up with Admin -> What's new (§1.1). pytest on SQLite: **789 passed, 4 skipped** (about 9 minutes). Migration **0047** (`notification_rules.send_whatsnew`) is the only new one.
 
