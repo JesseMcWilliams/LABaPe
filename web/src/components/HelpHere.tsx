@@ -14,6 +14,7 @@ const HELP_FOR: [string, "guide" | "admin", string][] = [
   ["/catalog", "guide", "The catalog"],
   ["/certificates", "guide", "Certificates"],
   ["/tokens", "guide", "API tokens"],
+  ["/mailbox", "guide", "My mailbox"],
   ["/syslog", "admin", "The syslog collector"],
   ["/admin/hosts", "admin", "KVM hosts"],
   ["/admin/networks", "admin", "Networks"],

@@ -403,6 +403,34 @@ def cmd_forgejo_secret(args) -> int:
     return 0
 
 
+def cmd_mailbox_enable(args) -> int:
+    """Turn the mailbox server on (design §95) as Admin -> Mail does: set the internal email domain when it is empty
+    (or `--domain` differs and `--force` is given), then ask the update agent to start it. For the installer."""
+    from . import appsettings, mailbox
+    from .db import init_db, session_factory
+    from .security import audit
+
+    init_db()
+    with session_factory()() as db:
+        mail = appsettings.get(db, "stack_mail")
+        if args.domain and mail.internal_domain != args.domain.strip().lower():
+            if mail.internal_domain and not args.force:
+                print(f"labape: the internal email domain is already {mail.internal_domain}; --force changes it", file=sys.stderr)
+                return 1
+            appsettings.put(db, "stack_mail", mail.model_copy(update={"internal_domain": args.domain.strip().lower()}))
+        if not mailbox.available():
+            print("labape: this install's compose file has no mailbox server", file=sys.stderr)
+            return 1
+        try:
+            req = mailbox.enable(db, _who(), args.hostname, args.bind)
+        except mailbox.MailboxError as exc:
+            print(f"labape: {exc}", file=sys.stderr)
+            return 1
+        audit(db, _who(), "mailbox.enable", detail={"request": req["id"], "source": "installer"})
+    print(f"labape: the mailbox server is on for {args.domain or 'the set domain'}; the update agent starts it")
+    return 0
+
+
 def cmd_authentik_admin_import(args) -> int:
     """Store the Authentik administrator's password (read from stdin) in the secret store (design §54).
     --keep-existing never replaces a stored password (it may have been rotated since): 0 when the same one is
@@ -585,6 +613,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--store", default="openbao", help="the platform store (default openbao)")
     p.add_argument("--force", action="store_true", help="import again over what's stored")
     p.set_defaults(func=cmd_engine_secrets)
+
+    p = sub.add_parser("mailbox-enable", help="turn the mailbox server on (the installer runs it): set the internal email "
+                       "domain, ask the update agent to start Stalwart")
+    p.add_argument("--domain", default="", help="the internal email domain (set when none is set yet)")
+    p.add_argument("--hostname", default="", help="the name mail clients use (default mail.<domain>)")
+    p.add_argument("--bind", default="", help="the IPv4 address to publish the mail ports on")
+    p.add_argument("--force", action="store_true", help="replace a different internal email domain")
+    p.set_defaults(func=cmd_mailbox_enable)
 
     p = sub.add_parser("authentik-admin-import", help="store the Authentik administrator's (akadmin) password, "
                                                        "read from stdin, in the secret store")

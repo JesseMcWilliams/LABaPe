@@ -120,6 +120,8 @@ STEPS = [
      "Forgejo: wait until it answers, create its break-glass administrator, sign-in through the stack's provider"),
     ("Stack.UpdateAgent", S.update_agent, ["InstallWebUi", "ServiceUser", "InstallUpdateAgent"], agent,
      "Host-side update agent (user systemd unit, lingering) for updates from the web interface"),
+    ("Stack.Mailbox", S.stack_mailbox, ["InstallWebUi", "InstallMailbox", "InstallUpdateAgent", "ContainerRuntime"], web,
+     "The mailbox server (Stalwart): set the internal email domain and ask the update agent to start it; LABaPe sets it up from there"),
     ("Stack.Restore", S.stack_restore, ["InstallWebUi", "ServiceUser"], web,
      "--from-backup only: put the backup's state onto this stack (deploy/stack-restore.sh)"),
     ("Stack.Bootstrap", S.stack_bootstrap,
@@ -137,6 +139,7 @@ STEP_NAMES = [s[0] for s in STEPS]
 CONDITIONAL_NEEDS = {
     "Stack.Services": lambda a: (["SyslogBind"] if a.need("InstallSyslog") else []) + (
         ["ForgejoHostname", "ForgejoSshPort"] if a.need("InstallForgejo") else []),
+    "Stack.Mailbox": lambda a: ["MailDomain", "MailboxHostname"] if a.need("InstallMailbox") else [],
     "Stack.Stores": lambda a: ["PlatformStore"] if a.need("InstallConjur") else [],
     "Stack.Auth": lambda a: ["AuthentikAdminUser"] + (["AuthentikAdminEmail"] if a.answers.get("AuthentikAdminUser") else []) if a.need("InstallAuthentik") else (
         ["AuthMode"] + (["OidcIssuer", "OidcClientId"] if a.need("AuthMode") == "existing" else [])

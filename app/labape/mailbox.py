@@ -71,7 +71,8 @@ def config(db: Session) -> dict:
     c = dict(row.value or {}) if row else {}
     return {"enabled": bool(c.get("enabled", False)), "hostname": c.get("hostname", ""), "bootstrapped": bool(c.get("bootstrapped", False)),
             "restarted": bool(c.get("restarted", False)),
-            "catch_all": bool(c.get("catch_all", True)), "bind": c.get("bind", ""), "relay": c.get("relay", ""), "own_mail": bool(c.get("own_mail", False))}
+            "catch_all": bool(c.get("catch_all", True)), "bind": c.get("bind", ""), "relay": c.get("relay", ""), "own_mail": bool(c.get("own_mail", False)),
+            "owners": dict(c.get("owners") or {})}
 
 
 def save(db: Session, c: dict) -> None:
@@ -320,6 +321,31 @@ def _sieve_set(j: Jmap, account: str, args: dict) -> None:
             raise MailboxError(f"Sieve script {key}: {err.get('type')} {err.get('description', '')}".strip())
 
 
+def _rename_accounts(db: Session, j: Jmap, c: dict, want: dict[str, User], existing: dict[str, dict]) -> int:
+    """A user whose address changed keeps their mailbox: the account they had is renamed, not left behind with a new one
+    made beside it. `owners` (user id -> account name) is what was last made for each user; if the server refuses a rename
+    the new account is made as before and the old one stays."""
+    owners = dict(c.get("owners") or {})
+    renamed = 0
+    for name, u in want.items():
+        if u is None:
+            continue
+        old = owners.get(str(u.id))
+        if old and old != name and name not in existing and old in existing and old not in want:
+            try:
+                j.set("x:Account", update={existing[old]["id"]: {"name": name}})
+            except MailboxError as exc:
+                log.warning("mailbox %s was not renamed to %s: %s", old, name, exc)
+            else:
+                existing[name] = existing.pop(old)
+                renamed += 1
+        owners[str(u.id)] = name
+    if owners != (c.get("owners") or {}):
+        c["owners"] = owners
+        save(db, {**config(db), "owners": owners})
+    return renamed
+
+
 def sync_accounts(db: Session, j: Jmap, c: dict) -> dict:
     """Create the missing accounts, keep forwards and the catch-all; returns counts."""
     dom = domain(db)
@@ -332,6 +358,7 @@ def sync_accounts(db: Session, j: Jmap, c: dict) -> dict:
     if c["own_mail"]:
         want.setdefault(OWN_NAME, None)           # type: ignore[arg-type]
     created = 0
+    renamed = _rename_accounts(db, j, c, want, existing)
     for name, u in want.items():
         if name in existing:
             continue
@@ -362,7 +389,7 @@ def sync_accounts(db: Session, j: Jmap, c: dict) -> dict:
     target = f"postmaster@{dom}" if c["catch_all"] else None
     if (dom_row.get("catchAllAddress") or None) != target:
         j.set("x:Domain", update={dom_id: {"catchAllAddress": target}})
-    return {"accounts": len(existing), "created": created, "forwards": forwards}
+    return {"accounts": len(existing), "created": created, "renamed": renamed, "forwards": forwards}
 
 
 def smtp_for(db: Session):

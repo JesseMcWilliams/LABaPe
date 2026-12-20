@@ -734,3 +734,17 @@ def test_authentik_gets_the_stacks_mail_server_unless_it_is_loopback(tmp_path):
     cmd = go("10.0.0.5", "10.0.0.5")
     assert "--mail-host" in cmd and "--mail-from" not in cmd
     assert "--mail-host" not in go("127.0.0.1", "labape.example.test")
+
+
+def test_mailbox_answers_and_step():
+    a = A.Resolver(interactive=False)
+    a.add({"WebHostname": "labape.jlm.abq", "InstallMailbox": True})
+    need = _installer().CONDITIONAL_NEEDS
+    assert need["Stack.Mailbox"](a) == ["MailDomain", "MailboxHostname"]
+    assert a.need("MailDomain") == "jlm.abq" and a.need("MailboxHostname") == "mail.jlm.abq"
+    assert A.ANSWERS["MailDomain"].validate("lab.lan") is None and A.ANSWERS["MailDomain"].validate("10.0.0.5") and A.ANSWERS["MailDomain"].validate("lan")
+    off = A.Resolver(interactive=False)
+    off.add({"InstallMailbox": False})
+    assert need["Stack.Mailbox"](off) == [] and off.need("InstallMailbox") is False        # off unless asked for
+    names = _installer().STEP_NAMES
+    assert names.index("Stack.UpdateAgent") < names.index("Stack.Mailbox") < names.index("Stack.Restore")

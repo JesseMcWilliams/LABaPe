@@ -184,6 +184,24 @@ def stack_forgejo(c: Ctx):
                   f"git over SSH on port {c.a.need('ForgejoSshPort')}; {note[0] if note else ''}")
 
 
+def stack_mailbox(c: Ctx):
+    """The mailbox server (design §95): the internal email domain and the switch, set through the API container's
+    `labape mailbox-enable`, which asks the update agent to start Stalwart; the worker then sets it up (two or three
+    minutes) and keeps the accounts."""
+    if not c.a.need("InstallMailbox"):
+        return NA, "the mailbox server isn't installed"
+    if not c.a.need("InstallUpdateAgent"):
+        raise StepError("the mailbox server is started by the update agent: answer InstallUpdateAgent yes, or turn it on later from Admin -> Mail")
+    if c.r.dry_run:
+        return DONE, "dry run"
+    domain, host, bind = c.a.need("MailDomain"), c.a.need("MailboxHostname"), c.a.need("MailBind")
+    res = c.r.run(c.compose + ["exec", "-T", "labape-api", "labape", "mailbox-enable", "--domain", domain, "--hostname", host, "--bind", bind],
+                  cwd=c.repo / "container", check=False, capture=True)
+    if res.returncode != 0:
+        raise StepError("couldn't turn the mailbox server on: " + (res.stderr or res.stdout or "").strip()[-400:])
+    return DONE, f"asked the update agent to start the mailbox server for {domain} ({host}); LABaPe sets it up in a few minutes"
+
+
 def ask_authentik_admin_password(a) -> None:
     """The password for the Authentik administrator login the installer creates (AuthentikAdminUser), asked once
     before the steps run: from LABAPE_AUTHENTIK_ADMIN_PASSWORD for an unattended run, else at the terminal (twice,

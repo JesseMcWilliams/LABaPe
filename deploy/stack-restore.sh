@@ -18,7 +18,7 @@
 #      service user's uid in it), the bootstrap secrets, the stores' secrets and
 #      certificates, config/, engine-secrets/, Authentik's .env, the agent's
 #      config, and the backup key
-#   5. replace the volumes (platform CA, OpenBao, data, collector certificates, Caddy)
+#   5. replace the volumes (platform CA, OpenBao, data, collector certificates, Caddy, Forgejo, the mailbox server)
 #   6. load the databases into fresh ones, and set each database role's
 #      password to the restored one (this host's PostgreSQL volumes were made
 #      with the new install's passwords)
@@ -258,6 +258,8 @@ say "starting the stores, the stack and Authentik"
 chown "$SUID:$SGID" "$C/.env"
 asuser bash "$C/stores/stores.sh" unseal || die "starting the stores and unsealing OpenBao failed"
 dc up -d >/dev/null
+# The mailbox server is a compose profile, so `up -d` skips it: start it when the backup held its mail.
+if [ -f "$W/volumes/labape-mailbox-data.tgz" ]; then dc --profile mailbox up -d labape-mailbox >/dev/null || say "the mailbox server didn't start: Admin -> Mail starts it"; fi
 [ -f "$AK/compose.yaml" ] && akc up -d >/dev/null
 url="https://$(envval LABAPE_HOSTNAME)/api/health"
 for _ in $(seq 60); do
